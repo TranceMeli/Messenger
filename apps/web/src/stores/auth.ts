@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import type { AuthResponse, User } from '@weeoo/models'
 import { getDeviceIdentifier, getDeviceName } from '@/lib/device'
 import { api, apiClient } from '@/services/api'
+import { useChatStore } from '@/stores/chat'
 import { useMatchingStore } from '@/stores/matching'
 
 export type AuthStatus = 'unknown' | 'authenticated' | 'anonymous'
@@ -31,6 +32,8 @@ export const useAuthStore = defineStore('auth', () => {
   function clearSession() {
     // Matching-Angaben gehören zum Konto und dürfen nicht im Speicher des Browsers bleiben.
     useMatchingStore().reset()
+    // Nachrichten gehören ebenso zum Konto: Verbindung schließen, Verläufe verwerfen.
+    useChatStore().reset()
     accessToken.value = null
     user.value = null
     deviceId.value = null

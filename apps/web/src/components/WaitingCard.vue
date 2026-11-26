@@ -85,9 +85,7 @@ const checked = computed(() =>
       </li>
     </ol>
 
-    <RouterLink
-      to="/onboarding/interests"
-      class="inline-flex min-h-11 items-center font-semibold underline"
+    <RouterLink to="/matching" class="inline-flex min-h-11 items-center font-semibold underline"
       >Interessen anpassen</RouterLink
     >
   </WCard>

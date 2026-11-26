@@ -1,7 +1,7 @@
-# UML-Diagramme (Stand: Phase 1 und 2)
+# UML-Diagramme (Stand: Phase 1 bis 5)
 
 Die Diagramme sind in Mermaid geschrieben und werden von GitHub, VS Code (Markdown-Vorschau mit Mermaid-Erweiterung) und vielen Markdown-Viewern direkt gerendert.
-Sie bilden den **tatsächlichen Code-Stand** ab. Matching, Gruppen und Chat sind noch nicht enthalten.
+Sie bilden den **tatsächlichen Code-Stand** ab. Die Abschnitte 1 bis 11 zeigen den Stand von Phase 1 und 2, die späteren Phasen ergänzen sie ab Abschnitt 12.
 
 ## 1. Systemüberblick
 
@@ -426,6 +426,8 @@ erDiagram
 
     InterestCategories ||--o{ Interests : "enthält"
     Interests ||--o{ UserInterests : ""
+    Interests ||--o{ InterestSuggestions : "Vorschläge"
+    AspNetUsers ||--o{ InterestSuggestions : "schlägt vor"
     Interests ||--o{ GroupInterests : "prägt"
     ConversationGoals ||--o{ UserGoals : ""
 
@@ -449,6 +451,11 @@ erDiagram
         string Name
         string Status "Approved, Pending, Rejected"
         guid SuggestedByUserId FK
+    }
+    InterestSuggestions {
+        int InterestId PK
+        guid UserId PK
+        datetime CreatedAt "ab 3 verschiedenen: Interesse freigegeben (ADR-006)"
     }
     ConversationGoals {
         int Id PK
@@ -512,3 +519,249 @@ Wichtige Regeln im Datenmodell:
 - **Kataloge sind Seed-Daten der Migration** (3 Kategorien, 15 Interessen, 8 Ziele) mit festen IDs und Schlüsseln.
 - **Katalogeinträge sind durch Fremdschlüssel geschützt.** Ein Interesse, das Nutzer gewählt haben, lässt sich nicht löschen.
 - **Gründe einer Zuordnung** werden als Code mit Details gespeichert, nicht als fertiger Satz.
+
+## 13. Datenmodell Phase 4 (Sicherheit und Moderation)
+
+Ergänzt Abschnitt 12 um Blockaden, Meldungen und das Moderationsprotokoll. Die Gruppen- und Mitgliedertabellen sind dort beschrieben.
+
+```mermaid
+erDiagram
+    AspNetUsers ||--o{ UserBlocks : "blockiert"
+    AspNetUsers ||--o{ UserReports : "meldet / wird gemeldet"
+    Groups ||--o{ UserReports : "Ort der Meldung"
+    UserReports ||--o{ ModerationActions : "entschieden durch"
+    Groups ||--o{ ModerationActions : ""
+    AspNetUsers ||--o{ ModerationActions : "entscheidet / betroffen"
+
+    UserBlocks {
+        guid Id PK
+        guid BlockerId FK
+        guid BlockedUserId FK
+        datetime CreatedAt
+    }
+    UserReports {
+        guid Id PK
+        guid ReporterId FK
+        guid ReportedUserId FK
+        guid GroupId FK
+        string Reason "Spam, Harassment, HateSpeech, InappropriateContent, Other"
+        string Details "optional, höchstens 500 Zeichen"
+        string Status "Open, Reviewed, Closed"
+        datetime CreatedAt
+    }
+    ModerationActions {
+        guid Id PK
+        guid ReportId FK
+        guid GroupId FK
+        guid ModeratorId FK
+        guid TargetUserId FK
+        string Type "Warning, Removal, Dismissal"
+        string InternalNote "nur für die Moderation"
+        datetime CreatedAt
+        datetime AcknowledgedAt "Hinweis gelesen"
+    }
+```
+
+Regeln: `UserBlocks` ist pro Paar eindeutig. `UserReports` erlaubt pro Melder, gemeldeter Person und Gruppe nur eine offene Meldung (partieller Index auf `Status = 'Open'`). Jede Entscheidung bleibt in `ModerationActions` als Protokoll erhalten.
+
+## 14. Rechte in Gruppen
+
+```mermaid
+flowchart LR
+    M["Mitglied<br/>ansehen, verlassen, stummschalten, melden"] --> MOD["Moderator<br/>+ Meldungen sehen und entscheiden,<br/>Mitglieder verwarnen oder entfernen"]
+    MOD --> A["Admin<br/>+ Gruppeninfo ändern, Rollen vergeben"]
+```
+
+Verwarnen, Entfernen und Rollenvergabe gehen nur gegen eine niedrigere Rolle. Die Matrix liegt in `GroupPermissions` (Domain), geprüft wird ausschließlich im `IGroupAuthorizer`.
+
+## 15. Sequenz: Melden, Entscheiden, Hinweis
+
+```mermaid
+sequenceDiagram
+    actor R as Meldende Person
+    actor M as Moderator oder Admin
+    actor T as Gemeldete Person
+    participant API as API
+    participant DB as Datenbank
+
+    R->>API: POST /groups/{id}/members/{userId}/report
+    API->>API: Recht ReportMember, Ziel aktiv in der Gruppe, Limit pro Nutzer
+    API->>DB: UserReport (Open), eindeutig pro Fall
+    API-->>R: 204 (409 bei offener Meldung)
+
+    M->>API: GET /groups/{id}/reports
+    API-->>M: Meldungen mit Melder, Text und canAct
+    M->>API: POST /groups/{id}/reports/{rid}/decision (Warn, Remove, Dismiss)
+    API->>API: Rolle höher als Ziel, nicht Melder, nicht Gemeldeter
+    API->>DB: ModerationAction, Report Closed, bei Remove Mitglied Removed + Historie
+    API-->>M: 204
+
+    T->>API: GET /notices
+    API-->>T: Art der Entscheidung und Gruppe (ohne Melder, Text, Notiz)
+    T->>API: POST /notices/{id}/acknowledge
+```
+
+## 16. Sequenz: Austritt mit Nachfolge
+
+```mermaid
+sequenceDiagram
+    actor U as Mitglied
+    participant API as API
+    participant Gate as Sperre (Matching und Gruppenänderungen)
+    participant DB as Datenbank
+
+    U->>API: POST /groups/{id}/leave
+    API->>Gate: warten
+    API->>DB: Mitgliedschaft Left, Historie Left
+    alt war Admin und es bleiben Mitglieder
+        API->>DB: Moderator, sonst dienstältestes Mitglied wird Admin
+    else letztes Mitglied
+        API->>DB: Gruppe Archived
+    end
+    API->>Gate: frei
+    API-->>U: 204
+    Note over API,DB: Der nächste Matching-Lauf füllt Gruppen unter 3 Mitgliedern zuerst auf und ordnet Ausgetretene nie wieder zu.
+```
+
+## 17. Datenmodell Phase 5 (Chat)
+
+Ergänzt Abschnitt 12 (Gruppen) und 13 (Meldungen) um Unterhaltungen und Nachrichten.
+
+```mermaid
+erDiagram
+    Groups ||--o| Conversations : "Gruppenchat (genau einer)"
+    AspNetUsers ||--o{ Conversations : "privat: UserA, UserB, Eröffner"
+    Conversations ||--o{ ConversationMembers : "Zeiger je Nutzer"
+    Conversations ||--o{ Messages : ""
+    AspNetUsers ||--o{ Messages : "sendet"
+    Messages ||--o{ UserReports : "gemeldet (Kopie des Textes)"
+
+    Conversations {
+        guid Id PK
+        string Type "Group, Direct"
+        guid GroupId FK "nur Gruppenchat, eindeutig"
+        guid UserAId FK "nur privat, kleinere ID"
+        guid UserBId FK "nur privat, größere ID"
+        guid InitiatorId FK "wer eröffnet hat"
+        long LastSeq "Nummer der letzten Nachricht"
+        datetime LastMessageAt
+    }
+    ConversationMembers {
+        guid Id PK
+        guid ConversationId FK
+        guid UserId FK
+        long LastDeliveredSeq "zugestellt bis"
+        long LastReadSeq "gelesen bis"
+        bool IsMuted "nur privat"
+    }
+    Messages {
+        guid Id PK
+        guid ConversationId FK
+        guid SenderId FK
+        long Seq "lückenlos je Unterhaltung"
+        guid ClientMessageId "eindeutig je Absender"
+        string Body "höchstens 4000 Zeichen"
+        datetime CreatedAt
+    }
+    UserReports {
+        guid MessageId "optional"
+        string MessageText "Kopie zum Meldezeitpunkt"
+        string MessageSource "Group, Direct"
+    }
+```
+
+Die Datenbank erzwingt: Prüfregel `CK_Conversations_Shape` (entweder Gruppenchat oder zwei verschiedene, sortierte Personen), pro Gruppe ein Chat, pro Paar eine Unterhaltung, `Seq` eindeutig je Unterhaltung und `ClientMessageId` eindeutig je Absender. Gruppenchats haben keine eigene Mitgliederliste: Zugriff folgt aus `GroupMembers`.
+
+## 18. Sequenz: Nachricht senden mit Echtzeit
+
+```mermaid
+sequenceDiagram
+    actor A as Absender
+    actor B as Empfänger
+    participant API as API (REST)
+    participant DB as Datenbank
+    participant Hub as ChatHub (SignalR)
+
+    A->>A: Nachricht sofort als „Wird gesendet“ anzeigen
+    A->>API: POST /conversations/{id}/messages (clientMessageId, body)
+    API->>API: Schreibrecht prüfen (Gruppe aktiv, nicht blockiert, Rate Limit)
+    API->>DB: nächste Seq vergeben, Nachricht speichern, Gruppenaktivität setzen
+    API-->>A: 201 mit gespeicherter Nachricht (bei Wiederholung 200, keine zweite)
+    API->>Hub: MessageCreated an aktive Mitglieder (neu aus der Datenbank bestimmt)
+    Hub-->>B: MessageCreated (neutral, ohne persönliche Angaben)
+    B->>Hub: MarkDelivered(conversationId, seq)
+    Hub->>DB: Zustellzeiger erhöhen (max alt, neu)
+    Hub-->>A: StatusChanged (nur an Absender der betroffenen Nachrichten)
+    B->>API: POST /conversations/{id}/read (sobald sichtbar und unten)
+    API-->>A: StatusChanged über den Hub
+```
+
+## 19. Zustände einer eigenen Nachricht
+
+```mermaid
+stateDiagram-v2
+    [*] --> Wird_gesendet: Client zeigt sofort an
+    Wird_gesendet --> Nicht_gesendet: Netz- oder Serverfehler
+    Nicht_gesendet --> Wird_gesendet: Erneut senden (gleiche clientMessageId)
+    Nicht_gesendet --> [*]: Verwerfen
+    Wird_gesendet --> Gesendet: Server hat gespeichert
+    Gesendet --> Zugestellt: alle Empfänger haben sie erhalten
+    Zugestellt --> Gelesen: alle Empfänger haben sie gelesen
+```
+
+Der Status folgt dem langsamsten Empfänger. Wer den Absender blockiert hat, zählt nicht als Empfänger.
+
+## 20. Sequenz: Verbindungsabbruch und Nachladen
+
+```mermaid
+sequenceDiagram
+    participant C as Client (Chat-Store)
+    participant Hub as ChatHub
+    participant API as API (REST)
+
+    Hub--xC: Verbindung bricht ab (oder Token läuft ab)
+    C->>C: Zustand „Keine Verbindung“, Banner, Senden bleibt möglich (wartet)
+    C->>Hub: automatisch neu verbinden, Token frisch gelesen
+    Hub-->>C: verbunden
+    C->>API: GET /conversations (Liste neu)
+    C->>API: GET /conversations/{id}/messages?afterSeq=n (offener Chat)
+    API-->>C: alles, was fehlt, aufsteigend
+    C->>C: zusammenführen ohne Dubletten, Status neu laden
+```
+
+Der Hub ist nicht die Datenquelle. Deshalb ist ein verpasstes Ereignis nie ein verlorenes: Die Nummer `Seq` zeigt eine Lücke, und `afterSeq` füllt sie.
+
+## 21. Frontend-Struktur des Chats
+
+```mermaid
+flowchart TD
+    subgraph apps/web
+        CV[ChatsView<br/>/chats und /chat/id] --> CL[ChatList<br/>Filter, Zähler, Zustände]
+        CV --> CP[ChatPane<br/>Kopf, Zustände, Schreibschutz]
+        CV --> IP[ChatInfoPanel<br/>ab 1200 px]
+        CP --> ML[MessageList<br/>Live-Region, Trenner, Nach unten]
+        CP --> CO[Composer<br/>Enter sendet, Entwürfe]
+        ML --> MB[MessageBubble<br/>Status, blockiert eingeklappt]
+        MB --> MM[MessageMenu<br/>Kopieren, Melden]
+        ML --> LB[LocalBubble<br/>Wird gesendet, Erneut senden]
+        CP --> RD[ReceiptsDialog / ReportDialog]
+        CL --> ST[(Chat-Store)]
+        CP --> ST
+    end
+    ST --> AC[packages/api-client<br/>REST]
+    ST --> SC[packages/signalr-client<br/>Hub-Verbindung]
+    AC --> API[(API)]
+    SC --> API
+```
+
+Der Store hält Liste, Verläufe, ausstehende Nachrichten und die Verbindung. Er verwirft beim Abmelden alles (Liste, Verläufe, Entwürfe, Verbindung).
+
+## 22. Gesamtüberblick der Phasen
+
+```mermaid
+flowchart LR
+    P1[Phase 1 und 2<br/>Grundlage, Anmeldung, Profile] --> P3[Phase 3<br/>Matching und Gruppenbildung]
+    P3 --> P4[Phase 4<br/>Gruppenverwaltung, Blockieren,<br/>Melden, Moderation]
+    P4 --> P5[Phase 5<br/>Chat in Echtzeit]
+    P5 -.-> P6[Phase 6<br/>Medien, Push, Suche, Reaktionen]
+```

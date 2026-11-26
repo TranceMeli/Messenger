@@ -24,7 +24,11 @@ vi.mock('@/services/api', () => ({
       updatePreferences: mocks.updatePreferences,
       completeOnboarding: mocks.completeOnboarding,
     },
-    catalog: { interests: mocks.interests, goals: mocks.goals },
+    catalog: {
+      interests: mocks.interests,
+      goals: mocks.goals,
+      mySuggestions: vi.fn().mockResolvedValue([]),
+    },
   },
   apiClient: { refresh: vi.fn() },
 }))

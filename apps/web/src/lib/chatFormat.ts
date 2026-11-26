@@ -1,0 +1,144 @@
+import type { ChatMessageDto } from '@weeoo/models'
+import { parseUtc } from '@/lib/time'
+
+const clock = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit' })
+const weekday = new Intl.DateTimeFormat('de-DE', { weekday: 'short' })
+const shortDate = new Intl.DateTimeFormat('de-DE', {
+  day: '2-digit',
+  month: '2-digit',
+  year: '2-digit',
+})
+const longDate = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'long' })
+const longDateYear = new Intl.DateTimeFormat('de-DE', {
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+})
+
+const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/** „09:41“. */
+export function formatClock(iso: string): string {
+  return clock.format(parseUtc(iso))
+}
+
+/** Zeit in der Chat-Liste: heute die Uhrzeit, gestern „Gestern“, diese Woche der Wochentag, sonst das Datum. */
+export function formatListTime(iso: string, now: Date = new Date()): string {
+  const date = parseUtc(iso)
+  const days = Math.round((startOfDay(now) - startOfDay(date)) / DAY_MS)
+  if (days <= 0) return clock.format(date)
+  if (days === 1) return 'Gestern'
+  if (days < 7) return weekday.format(date).replace('.', '')
+  return shortDate.format(date)
+}
+
+/** Trenner im Verlauf: „Heute“, „Gestern“, „25. November“, bei anderem Jahr mit Jahr. */
+export function formatDayLabel(iso: string, now: Date = new Date()): string {
+  const date = parseUtc(iso)
+  const days = Math.round((startOfDay(now) - startOfDay(date)) / DAY_MS)
+  if (days === 0) return 'Heute'
+  if (days === 1) return 'Gestern'
+  return date.getFullYear() === now.getFullYear()
+    ? longDate.format(date)
+    : longDateYear.format(date)
+}
+
+export const sameDay = (a: string, b: string) => startOfDay(parseUtc(a)) === startOfDay(parseUtc(b))
+
+/** Kurze Vorschau für die Chat-Liste: ein Zeilenumbruch wird zum Leerzeichen, Langes wird gekürzt. */
+export function previewOf(body: string, max = 80): string {
+  const flat = body.replace(/\s+/g, ' ').trim()
+  return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat
+}
+
+// --- Verlauf aufbereiten --------------------------------------------------------------------------------------
+
+export interface LocalMessage {
+  /** Entspricht der clientMessageId. */
+  id: string
+  body: string
+  createdAt: string
+  state: 'pending' | 'failed'
+  error?: string
+}
+
+export type TimelineItem =
+  | { kind: 'day'; key: string; label: string }
+  | { kind: 'unread'; key: string }
+  | {
+      kind: 'message'
+      key: string
+      message: ChatMessageDto
+      /** Name zeigen: erste Nachricht einer Gruppe von Nachrichten derselben Person. */
+      showName: boolean
+      /** Avatar zeigen: letzte Nachricht der Gruppe. */
+      showAvatar: boolean
+    }
+  | { kind: 'local'; key: string; message: LocalMessage }
+
+/** Nachrichten derselben Person in kurzem Abstand gehören zusammen (weniger Wiederholung von Name und Avatar). */
+const GROUP_GAP_MS = 5 * 60 * 1000
+
+/**
+ * Macht aus Nachrichten die Darstellung: Datumstrenner, „Neue Nachrichten“-Trenner vor der ersten ungelesenen
+ * Nachricht und Gruppierung. Eigene, noch nicht bestätigte Nachrichten kommen ans Ende.
+ */
+export function buildTimeline(
+  messages: ChatMessageDto[],
+  pending: LocalMessage[],
+  firstUnreadSeq: number | null,
+  now: Date = new Date(),
+): TimelineItem[] {
+  const items: TimelineItem[] = []
+  let previous: ChatMessageDto | null = null
+  let lastDay: string | null = null
+
+  messages.forEach((message, index) => {
+    if (lastDay === null || !sameDay(lastDay, message.createdAt)) {
+      items.push({
+        kind: 'day',
+        key: `day-${message.createdAt}`,
+        label: formatDayLabel(message.createdAt, now),
+      })
+      lastDay = message.createdAt
+      previous = null
+    }
+    if (firstUnreadSeq !== null && message.seq === firstUnreadSeq) {
+      items.push({ kind: 'unread', key: 'unread' })
+      previous = null
+    }
+
+    const next = messages[index + 1]
+    const joinsPrevious = previous !== null && belongTogether(previous, message)
+    const joinsNext =
+      next !== undefined &&
+      belongTogether(message, next) &&
+      sameDay(message.createdAt, next.createdAt)
+    items.push({
+      kind: 'message',
+      key: message.id,
+      message,
+      showName: !joinsPrevious && !message.isMine,
+      showAvatar: !joinsNext && !message.isMine,
+    })
+    previous = message
+  })
+
+  for (const message of pending) items.push({ kind: 'local', key: message.id, message })
+  return items
+}
+
+function belongTogether(a: ChatMessageDto, b: ChatMessageDto): boolean {
+  return (
+    a.senderId === b.senderId &&
+    !a.senderBlockedByMe &&
+    !b.senderBlockedByMe &&
+    parseUtc(b.createdAt).getTime() - parseUtc(a.createdAt).getTime() < GROUP_GAP_MS
+  )
+}
+
+/** Erste ungelesene Nachricht eines anderen oberhalb des Lesezeigers, sonst null. */
+export function firstUnread(messages: ChatMessageDto[], readSeq: number): number | null {
+  return messages.find((m) => !m.isMine && m.seq > readSeq)?.seq ?? null
+}

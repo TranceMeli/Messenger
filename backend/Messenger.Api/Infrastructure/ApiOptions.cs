@@ -22,4 +22,19 @@ public class RateLimitOptions
 
     public int AuthPermitLimit { get; set; } = 10;
     public int AuthWindowSeconds { get; set; } = 60;
+
+    /// <summary>Meldungen pro Nutzer und Zeitfenster. Verhindert, dass jemand die Moderation mit Meldungen überschwemmt.</summary>
+    public int ReportPermitLimit { get; set; } = 10;
+
+    public int ReportWindowSeconds { get; set; } = 3600;
+
+    /// <summary>Interessen-Vorschläge pro Nutzer und Zeitfenster.</summary>
+    public int SuggestionPermitLimit { get; set; } = 10;
+
+    public int SuggestionWindowSeconds { get; set; } = 3600;
+
+    /// <summary>Nachrichten pro Nutzer und Zeitfenster. Schützt vor Spam, lässt normales Schreiben unberührt.</summary>
+    public int MessagePermitLimit { get; set; } = 30;
+
+    public int MessageWindowSeconds { get; set; } = 60;
 }

@@ -1,13 +1,72 @@
+using Messenger.Application.Common;
 using Messenger.Application.Groups;
 using Messenger.Application.Groups.Dtos;
 using Messenger.Domain.Groups;
+using Messenger.Domain.Matching.Engine;
+using Microsoft.Extensions.Options;
 using Messenger.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace Messenger.Infrastructure.Groups;
 
-public sealed class GroupQueryService(AppDbContext db) : IGroupQueryService
+public sealed class GroupQueryService(
+    AppDbContext db,
+    IOptions<MatchingOptions> matching,
+    IGroupAuthorizer authorizer) : IGroupQueryService
 {
+    public async Task<Result<GroupDetailDto>> GetDetailAsync(Guid userId, Guid groupId, CancellationToken ct)
+    {
+        var allowed = await authorizer.RequireAsync(userId, groupId, GroupPermission.ViewGroup, ct);
+        if (!allowed.IsSuccess)
+        {
+            return allowed.Error!;
+        }
+
+        var access = allowed.Value;
+        var group = await db.Groups.AsNoTracking()
+            .Where(g => g.Id == groupId)
+            .Select(g => new { g.Id, g.Name, g.Description, g.Topic, g.CreatedAt, InterestIds = g.Interests.Select(i => i.InterestId).ToList() })
+            .SingleAsync(ct);
+        var interestNames = await db.Interests.AsNoTracking().ToDictionaryAsync(i => i.Id, i => i.Name, ct);
+
+        var rows = await (
+                from m in db.GroupMembers.AsNoTracking()
+                where m.GroupId == groupId && m.Status == GroupMemberStatus.Active
+                join p in db.UserProfiles.AsNoTracking() on m.UserId equals p.UserId into profiles
+                from p in profiles.DefaultIfEmpty()
+                select new { m.UserId, m.Role, m.JoinedAt, Profile = p })
+            .ToListAsync(ct);
+
+        // Andere sehen nur, was das Mitglied freigegeben hat. Die eigenen Angaben kennt man ohnehin.
+        var members = rows
+            .OrderByDescending(r => r.Role)
+            .ThenBy(r => r.JoinedAt)
+            .ThenBy(r => r.UserId)
+            .Select(r => new GroupMemberDto(
+                r.UserId,
+                r.Profile?.DisplayName ?? "Mitglied",
+                r.Role.ToString(),
+                r.JoinedAt,
+                r.UserId == userId,
+                r.Profile is { ShowBio: true } && !string.IsNullOrWhiteSpace(r.Profile.Bio) ? r.Profile.Bio : null,
+                r.Profile is { ShowLanguageAndTimeZone: true } ? r.Profile.Language : null,
+                r.Profile is { ShowLanguageAndTimeZone: true } ? r.Profile.TimeZone : null))
+            .ToList();
+
+        return new GroupDetailDto(
+            group.Id,
+            group.Name,
+            group.Description,
+            group.Topic.ToString(),
+            members.Count,
+            members.Count < matching.Value.MinActiveMembers,
+            group.CreatedAt,
+            group.InterestIds.Select(id => interestNames.GetValueOrDefault(id, string.Empty)).Where(n => n.Length > 0).ToList(),
+            access.Role.ToString(),
+            access.Permissions.Select(p => p.ToString()).ToList(),
+            members);
+    }
+
     public async Task<IReadOnlyList<GroupSummaryDto>> GetMineAsync(Guid userId, CancellationToken ct)
     {
         var memberships = await db.GroupMembers.AsNoTracking()
@@ -55,7 +114,8 @@ public sealed class GroupQueryService(AppDbContext db) : IGroupQueryService
                 m.InterestIds.Select(id => interestNames.GetValueOrDefault(id, string.Empty)).Where(n => n.Length > 0).ToList(),
                 latestByGroup.TryGetValue(m.GroupId, out var result)
                     ? result.Reasons.Select(r => new MatchReasonDto(r.Code, r.Items)).ToList()
-                    : []))
+                    : [],
+                m.MemberCount < matching.Value.MinActiveMembers))
             .ToList();
     }
 }

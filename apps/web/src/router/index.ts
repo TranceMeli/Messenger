@@ -8,6 +8,8 @@ declare module 'vue-router' {
     guestOnly?: boolean
     /** Teil des Onboardings: ohne Hauptnavigation, auch für Nutzer mit abgeschlossenem Onboarding erreichbar. */
     onboarding?: boolean
+    /** Nutzt die ganze Fensterhöhe und -breite (Chat). */
+    fullBleed?: boolean
     title?: string
   }
 }
@@ -23,16 +25,46 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
         meta: { requiresAuth: true, title: 'Start' },
       },
       {
+        path: '/chats',
+        name: 'chats',
+        component: () => import('@/views/ChatsView.vue'),
+        meta: { requiresAuth: true, fullBleed: true, title: 'Chats' },
+      },
+      {
+        path: '/chat/:id',
+        name: 'chat',
+        component: () => import('@/views/ChatsView.vue'),
+        meta: { requiresAuth: true, fullBleed: true, title: 'Chat' },
+      },
+      {
         path: '/profile',
         name: 'profile',
         component: () => import('@/views/ProfileView.vue'),
         meta: { requiresAuth: true, title: 'Profil' },
       },
       {
+        path: '/matching',
+        name: 'matching-settings',
+        component: () => import('@/views/MatchingSettingsView.vue'),
+        meta: { requiresAuth: true, title: 'Matching' },
+      },
+      {
         path: '/groups',
         name: 'groups',
         component: () => import('@/views/GroupsView.vue'),
         meta: { requiresAuth: true, title: 'Meine Gruppen' },
+      },
+      {
+        path: '/groups/:id',
+        name: 'group-detail',
+        component: () => import('@/views/GroupDetailView.vue'),
+        meta: { requiresAuth: true, title: 'Gruppe' },
+      },
+      {
+        path: '/groups/:id/reports',
+        name: 'group-reports',
+        component: () => import('@/views/GroupReportsView.vue'),
+        meta: { requiresAuth: true, title: 'Meldungen' },
       },
       {
         path: '/devices',

@@ -1,7 +1,9 @@
 using Messenger.Application.Matching;
+using Messenger.Application.Messaging;
 using Messenger.Domain.Groups;
 using Messenger.Domain.Matching;
 using Messenger.Domain.Matching.Engine;
+using Messenger.Domain.Messaging;
 using Messenger.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -17,15 +19,19 @@ public sealed class MatchingRunService(
     AppDbContext db,
     IOptions<MatchingOptions> options,
     IMatchingRunState state,
+    IChatEvents events,
     TimeProvider time,
     ILogger<MatchingRunService> logger) : IMatchingRunService
 {
     /// <summary>
-    /// Verhindert, dass zwei Läufe gleichzeitig dieselben wartenden Nutzer verteilen. Gilt innerhalb eines Prozesses.
-    /// Bei mehreren API-Instanzen braucht es eine verteilte Sperre (siehe ADR-003). Bis dahin schützt zusätzlich der
-    /// eindeutige Index auf aktive Mitgliedschaften vor doppelten Einträgen.
+    /// Verhindert, dass zwei Läufe gleichzeitig dieselben wartenden Nutzer verteilen und dass ein Austritt mitten im Lauf
+    /// passiert (siehe <see cref="MatchingGate"/>). Zusätzlich schützt der eindeutige Index auf aktive Mitgliedschaften
+    /// vor doppelten Einträgen.
     /// </summary>
-    private static readonly SemaphoreSlim Gate = new(1, 1);
+    private static SemaphoreSlim Gate => MatchingGate.Semaphore;
+
+    // Wer in diesem Lauf einer Gruppe zugeordnet wurde. Die Clients erfahren das erst nach dem Speichern.
+    private readonly List<(Guid GroupId, Guid UserId)> _joined = [];
 
     private DateTime Now => time.GetUtcNow().UtcDateTime;
 
@@ -38,6 +44,12 @@ public sealed class MatchingRunService(
             var result = await RunCoreAsync(ct);
             await transaction.CommitAsync(ct);
 
+            foreach (var (groupId, userId) in _joined)
+            {
+                await events.GroupMemberJoinedAsync(groupId, userId, ct);
+            }
+
+            _joined.Clear();
             state.Record(Now);
             if (result.TotalAssigned > 0)
             {
@@ -70,9 +82,18 @@ public sealed class MatchingRunService(
 
         // 1. Wartende Nutzer in bestehende Gruppen einsortieren.
         var assignedToExisting = new HashSet<Guid>();
+        var woken = new HashSet<Guid>();
         foreach (var candidate in pool)
         {
-            var ranking = engine.RankGroups(candidate, data.Groups.Values.Select(g => g.ToProfile()));
+            // Zu kleine Gruppen (z. B. nach Austritten) haben Vorrang: Wer dort passt, kommt dorthin, auch wenn eine
+            // andere Gruppe etwas besser passen würde. Nur ohne passende kleine Gruppe zählen alle.
+            var understaffed = data.Groups.Values.Where(g => engine.IsUnderstaffed(g.ActiveCount)).ToList();
+            var ranking = engine.RankGroups(candidate, understaffed.Select(g => g.ToProfile()));
+            if (ranking.Count == 0)
+            {
+                ranking = engine.RankGroups(candidate, data.Groups.Values.Select(g => g.ToProfile()));
+            }
+
             if (ranking.Count == 0)
             {
                 continue;
@@ -81,6 +102,7 @@ public sealed class MatchingRunService(
             var (group, score) = ranking[0];
             AddMember(group.GroupId, candidate, score, GroupRole.Member, now);
             data.Groups[group.GroupId].Members.Add(candidate);
+            await WakeGroupAsync(group.GroupId, woken, now, ct);
             assignedToExisting.Add(candidate.UserId);
         }
 
@@ -104,6 +126,19 @@ public sealed class MatchingRunService(
             pool.Count - assignedToExisting.Count - usersInNewGroups);
     }
 
+    /// <summary>Ein Beitritt ist ein Lebenszeichen: Die Gruppe ist nicht mehr ruhig, und ihre Aktivität ist aktuell.</summary>
+    private async Task WakeGroupAsync(Guid groupId, HashSet<Guid> alreadyDone, DateTime now, CancellationToken ct)
+    {
+        if (!alreadyDone.Add(groupId))
+        {
+            return;
+        }
+
+        await db.Groups.Where(g => g.Id == groupId).ExecuteUpdateAsync(s => s
+            .SetProperty(g => g.LastActivityAt, now)
+            .SetProperty(g => g.Status, g => g.Status == GroupStatus.Inactive ? GroupStatus.Active : g.Status), ct);
+    }
+
     private void CreateGroup(GroupProposal proposal, RunData data, ISet<string> takenNames, DateTime now)
     {
         var sharedNames = proposal.SharedInterestIds.Select(data.Catalog.InterestName).ToList();
@@ -121,6 +156,8 @@ public sealed class MatchingRunService(
             Interests = proposal.SharedInterestIds.Select(id => new GroupInterest { InterestId = id }).ToList(),
         };
         db.Groups.Add(group);
+        // Jede Gruppe bekommt ihren Chat in derselben Transaktion. Ältere Gruppen werden beim ersten Zugriff versorgt.
+        db.Conversations.Add(Conversation.ForGroup(group.Id, now));
 
         for (var index = 0; index < proposal.MemberIds.Count; index++)
         {
@@ -145,6 +182,7 @@ public sealed class MatchingRunService(
         };
         db.MatchingResults.Add(result);
         db.GroupMembers.Add(new GroupMember { GroupId = groupId, UserId = candidate.UserId, Role = role, JoinedAt = now });
+        _joined.Add((groupId, candidate.UserId));
         db.GroupAssignments.Add(new GroupAssignment
         {
             UserId = candidate.UserId,
@@ -191,9 +229,18 @@ public sealed class MatchingRunService(
                 select new { ug.UserId, ug.GoalId })
             .AsNoTracking().ToListAsync(ct);
         var leftRows = await db.GroupJoinHistory.AsNoTracking()
-            .Where(h => h.Event == GroupJoinEvent.Left)
+            // Wer ausgetreten ist oder entfernt wurde, bekommt diese Gruppe nie wieder automatisch zugeordnet.
+            .Where(h => h.Event == GroupJoinEvent.Left || h.Event == GroupJoinEvent.Removed)
             .Select(h => new { h.UserId, h.GroupId })
             .ToListAsync(ct);
+
+        // Blockaden gelten in beide Richtungen: Jeder bekommt die Nutzer, die er blockiert hat, und die, die ihn blockiert haben.
+        var blockRows = await db.UserBlocks.AsNoTracking()
+            .Select(b => new { b.BlockerId, b.BlockedUserId })
+            .ToListAsync(ct);
+        var blockedByUser = blockRows
+            .SelectMany(b => new[] { (User: b.BlockerId, Other: b.BlockedUserId), (User: b.BlockedUserId, Other: b.BlockerId) })
+            .ToLookup(x => x.User, x => x.Other);
 
         var interestsByUser = interestRows.ToLookup(r => r.UserId, r => r.InterestId);
         var goalsByUser = goalRows.ToLookup(r => r.UserId, r => r.GoalId);
@@ -211,7 +258,8 @@ public sealed class MatchingRunService(
                     p.Intensity,
                     p.ActivityTimes,
                     p.AllowAssignments,
-                    leftByUser[p.UserId].ToHashSet()),
+                    leftByUser[p.UserId].ToHashSet(),
+                    blockedByUser[p.UserId].ToHashSet()),
                 p.OnboardingCompletedAt!.Value))
             .ToList();
         var byUser = candidates.ToDictionary(c => c.Profile.UserId, c => c.Profile);
@@ -223,7 +271,7 @@ public sealed class MatchingRunService(
         var usersInGroups = activeMembers.Select(m => m.UserId).ToHashSet();
 
         var openGroups = await db.Groups.AsNoTracking()
-            .Where(g => g.Status == GroupStatus.Active)
+            .Where(g => g.Status != GroupStatus.Archived)
             .Select(g => new { g.Id, g.TargetSize })
             .ToListAsync(ct);
         var membersByGroup = activeMembers.ToLookup(m => m.GroupId, m => m.UserId);
@@ -233,7 +281,8 @@ public sealed class MatchingRunService(
                 g.Id,
                 g.TargetSize,
                 // Mitglieder ohne abgeschlossenes Matching-Profil kann die Engine nicht bewerten und lässt sie außen vor.
-                membersByGroup[g.Id].Where(byUser.ContainsKey).Select(id => byUser[id]).ToList()));
+                membersByGroup[g.Id].Where(byUser.ContainsKey).Select(id => byUser[id]).ToList(),
+                membersByGroup[g.Id].Count()));
 
         var groupNames = await db.Groups.AsNoTracking().Select(g => g.Name).ToListAsync(ct);
 
@@ -249,10 +298,16 @@ public sealed class MatchingRunService(
 
     private sealed record Candidate(CandidateProfile Profile, DateTime OnboardingCompletedAt);
 
-    private sealed class GroupState(Guid id, int targetSize, List<CandidateProfile> members)
+    private sealed class GroupState(Guid id, int targetSize, List<CandidateProfile> members, int activeCount)
     {
+        // Mitglieder ohne bewertbares Profil zählen für „zu klein“ mit, tauchen in Members aber nicht auf.
+        private readonly int _unprofiled = activeCount - members.Count;
+
         public Guid Id { get; } = id;
         public List<CandidateProfile> Members { get; } = members;
+
+        /// <summary>Alle aktiven Mitglieder inklusive der in diesem Lauf neu zugeordneten.</summary>
+        public int ActiveCount => _unprofiled + Members.Count;
         public GroupProfile ToProfile() => new(Id, targetSize, Members.ToList());
     }
 

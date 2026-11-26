@@ -1,14 +1,39 @@
 <script setup lang="ts">
-import { watch } from 'vue'
+import { computed, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import { WAvatar, WButton } from '@weeoo/ui'
 import BrandMark from '@/components/BrandMark.vue'
+import ModerationNotices from '@/components/ModerationNotices.vue'
 import ThemeToggle from '@/components/ThemeToggle.vue'
 import { useAuthStore } from '@/stores/auth'
+import { useChatStore } from '@/stores/chat'
 
 const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
+const chat = useChatStore()
+
+// Die Echtzeitverbindung steht, solange jemand angemeldet ist.
+watch(
+  () => auth.isAuthenticated,
+  (authenticated) => {
+    if (authenticated) void chat.connect()
+    else void chat.disconnect()
+  },
+  { immediate: true },
+)
+
+const fullBleed = computed(() => route.meta.fullBleed === true)
+
+// Ungelesene im Tab-Titel, ohne aufdringlich zu sein: „(3) Chats · WeeOo“.
+watch(
+  [() => route.meta.title, () => chat.totalUnread],
+  ([title, unread]) => {
+    const base = title ? `${title} · WeeOo` : 'WeeOo'
+    document.title = unread > 0 ? `(${unread}) ${base}` : base
+  },
+  { immediate: true },
+)
 
 // Läuft die Sitzung ab (Refresh scheitert), schicken wir den Nutzer zur Anmeldung.
 watch(
@@ -37,47 +62,80 @@ const navLink =
     Zum Inhalt springen
   </a>
 
-  <header class="border-b border-divider bg-surface">
-    <div class="mx-auto flex max-w-5xl flex-wrap items-center gap-2 px-4 py-2">
-      <RouterLink to="/" class="mr-2 inline-flex min-h-11 items-center gap-2.5 rounded-md pr-2">
-        <BrandMark />
-        <span class="text-xl font-bold tracking-tight text-fg">WeeOo</span>
-      </RouterLink>
+  <div class="flex flex-col" :class="fullBleed ? 'h-dvh' : 'min-h-dvh'">
+    <header class="shrink-0 border-b border-divider bg-surface">
+      <div class="mx-auto flex max-w-5xl flex-wrap items-center gap-2 px-4 py-2">
+        <RouterLink to="/" class="mr-2 inline-flex min-h-11 items-center gap-2.5 rounded-md pr-2">
+          <BrandMark />
+          <span class="text-xl font-bold tracking-tight text-fg">WeeOo</span>
+        </RouterLink>
 
-      <nav
-        v-if="auth.isAuthenticated && !route.meta.onboarding"
-        class="flex flex-wrap items-center gap-1"
-        aria-label="Hauptnavigation"
-      >
-        <RouterLink
-          to="/"
-          :class="navLink"
-          active-class="!bg-primary-soft !text-fg"
-          exact-active-class="!bg-primary-soft !text-fg"
-          >Start</RouterLink
+        <nav
+          v-if="auth.isAuthenticated && !route.meta.onboarding"
+          class="flex flex-wrap items-center gap-1"
+          aria-label="Hauptnavigation"
         >
-        <RouterLink to="/groups" :class="navLink" active-class="!bg-primary-soft !text-fg"
-          >Gruppen</RouterLink
-        >
-        <RouterLink to="/profile" :class="navLink" active-class="!bg-primary-soft !text-fg"
-          >Profil</RouterLink
-        >
-        <RouterLink to="/devices" :class="navLink" active-class="!bg-primary-soft !text-fg"
-          >Geräte</RouterLink
-        >
-      </nav>
+          <RouterLink
+            to="/"
+            :class="navLink"
+            active-class="!bg-primary-soft !text-fg"
+            exact-active-class="!bg-primary-soft !text-fg"
+            >Start</RouterLink
+          >
+          <RouterLink
+            to="/chats"
+            :class="navLink"
+            active-class="!bg-primary-soft !text-fg"
+            :aria-label="chat.totalUnread > 0 ? `Chats, ${chat.totalUnread} ungelesen` : 'Chats'"
+            data-testid="nav-chats"
+          >
+            Chats
+            <span
+              v-if="chat.totalUnread > 0"
+              class="ml-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-xs font-bold text-on-primary"
+              data-testid="nav-unread"
+              aria-hidden="true"
+            >
+              {{ chat.totalUnread }}
+            </span>
+          </RouterLink>
+          <RouterLink to="/groups" :class="navLink" active-class="!bg-primary-soft !text-fg"
+            >Gruppen</RouterLink
+          >
+          <RouterLink to="/matching" :class="navLink" active-class="!bg-primary-soft !text-fg"
+            >Matching</RouterLink
+          >
+          <RouterLink to="/profile" :class="navLink" active-class="!bg-primary-soft !text-fg"
+            >Profil</RouterLink
+          >
+          <RouterLink to="/devices" :class="navLink" active-class="!bg-primary-soft !text-fg"
+            >Geräte</RouterLink
+          >
+        </nav>
 
-      <div class="ml-auto flex items-center gap-2">
-        <ThemeToggle />
-        <template v-if="auth.isAuthenticated && auth.user">
-          <WAvatar :name="auth.user.displayName" :size="36" />
-          <WButton variant="secondary" @click="logout">Abmelden</WButton>
-        </template>
+        <div class="ml-auto flex items-center gap-2">
+          <ThemeToggle />
+          <template v-if="auth.isAuthenticated && auth.user">
+            <WAvatar :name="auth.user.displayName" :size="36" />
+            <WButton variant="secondary" @click="logout">Abmelden</WButton>
+          </template>
+        </div>
       </div>
-    </div>
-  </header>
+    </header>
 
-  <main id="main" class="mx-auto w-full max-w-5xl px-4 py-8">
-    <RouterView />
-  </main>
+    <main
+      id="main"
+      :class="
+        fullBleed
+          ? 'flex min-h-0 w-full flex-1 flex-col'
+          : 'mx-auto w-full max-w-5xl flex-1 px-4 py-8'
+      "
+    >
+      <ModerationNotices
+        v-if="auth.isAuthenticated && !route.meta.onboarding"
+        :class="fullBleed ? 'm-3' : ''"
+      />
+      <RouterView />
+    </main>
+  </div>
 </template>

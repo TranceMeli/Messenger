@@ -37,6 +37,7 @@ public class ApiFactory : WebApplicationFactory<Program>
         Set("Database__MigrateOnStartup", "true");
         // Die Tests rufen den Matching-Lauf selbst auf. Ein Job im Hintergrund würde ihre Daten unbemerkt verändern.
         Set("Matching__JobEnabled", "false");
+        Set("Groups__JobEnabled", "false");
         Set("Https__RedirectEnabled", "false");
         Set("Auth__CookieSecure", "false");
         Set("Auth__AllowedOrigins__0", "http://localhost:5173");

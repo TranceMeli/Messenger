@@ -83,6 +83,21 @@ export interface InterestCategory {
   interests: InterestItem[]
 }
 
+export type SuggestionOutcome =
+  'Created' | 'Supported' | 'Approved' | 'AlreadyExists' | 'AlreadyPending'
+
+export interface SuggestInterestResult {
+  outcome: SuggestionOutcome
+  interest: InterestItem
+}
+
+/** Ein eigener Vorschlag, der noch auf Freigabe wartet. Nur für die vorschlagende Person sichtbar. */
+export interface SuggestedInterest {
+  id: number
+  categoryId: number
+  name: string
+}
+
 export interface Goal {
   id: number
   key: string
@@ -141,9 +156,78 @@ export interface GroupSummary {
   memberCount: number
   role: 'Member' | 'Moderator' | 'Admin'
   isMuted: boolean
+  /** Die Gruppe ist klein geworden und wird beim Matching zuerst aufgefüllt. */
+  seeksMembers: boolean
   joinedAt: string
   interests: string[]
   reasons: MatchReason[]
+}
+
+export type GroupRole = 'Member' | 'Moderator' | 'Admin'
+
+export interface GroupMember {
+  userId: string
+  displayName: string
+  role: GroupRole
+  joinedAt: string
+  isMe: boolean
+  /** Nur gesetzt, wenn das Mitglied es freigegeben hat. */
+  bio: string | null
+  language: string | null
+  timeZone: string | null
+}
+
+export interface GroupDetail {
+  id: string
+  name: string
+  description: string | null
+  topic: GroupTopic
+  memberCount: number
+  seeksMembers: boolean
+  createdAt: string
+  interests: string[]
+  myRole: GroupRole
+  /** Anzeigehilfe. Die Prüfung der Rechte passiert immer auf dem Server. */
+  permissions: string[]
+  members: GroupMember[]
+}
+
+export type ReportReason = 'Spam' | 'Harassment' | 'HateSpeech' | 'InappropriateContent' | 'Other'
+
+export interface BlockedUser {
+  userId: string
+  displayName: string
+  blockedAt: string
+}
+
+export type ModerationDecision = 'Warn' | 'Remove' | 'Dismiss'
+
+export interface ModerationReport {
+  id: string
+  reportedUserId: string
+  reportedName: string
+  /** Leer, wenn die gemeldete Person nicht mehr in der Gruppe ist. */
+  reportedRole: GroupRole | null
+  reporterName: string
+  reason: ReportReason
+  details: string | null
+  status: 'Open' | 'Reviewed' | 'Closed'
+  createdAt: string
+  /** Ob der Anfragende verwarnen oder entfernen darf. Abweisen geht bei offenen Meldungen immer. */
+  canAct: boolean
+  /** Bei Meldungen zu einer Nachricht: der Text zum Meldezeitpunkt (Kopie). */
+  messageText: string | null
+  messageSentAt: string | null
+  /** „Group“ oder „Direct“. Private Nachrichten teilt die meldende Person bewusst mit der Moderation. */
+  messageSource: 'Group' | 'Direct' | null
+}
+
+/** Hinweis für die betroffene Person: bewusst ohne Melder, Text und interne Notiz. */
+export interface ModerationNotice {
+  id: string
+  type: 'Warning' | 'Removal'
+  groupName: string
+  createdAt: string
 }
 
 /** RFC-7807-Antwort der API (ProblemDetails), inklusive optionaler Feldfehler. */
@@ -152,4 +236,113 @@ export interface ApiProblem {
   title?: string
   code?: string
   errors?: Record<string, string[]>
+}
+
+// --- Chat ---------------------------------------------------------------------------------------------
+
+export type MessageStatus = 'Sent' | 'Delivered' | 'Read'
+
+/** Eine Nachricht, wie der Server sie liefert. Die Statusfelder gibt es nur bei eigenen Nachrichten. */
+export interface ChatMessageDto {
+  id: string
+  conversationId: string
+  seq: number
+  senderId: string
+  senderName: string
+  body: string
+  createdAt: string
+  isMine: boolean
+  /** Der Absender steht auf meiner Blockliste. Die Oberfläche klappt die Nachricht dann ein. */
+  senderBlockedByMe: boolean
+  /** Nur bei eigenen Nachrichten. */
+  clientMessageId: string | null
+  status: MessageStatus | null
+  readCount: number | null
+  recipientCount: number | null
+}
+
+export interface MessagePage {
+  messages: ChatMessageDto[]
+  hasMore: boolean
+  lastSeq: number
+}
+
+export interface LastMessage {
+  seq: number
+  body: string
+  senderId: string
+  senderName: string
+  isMine: boolean
+  senderBlockedByMe: boolean
+  createdAt: string
+  status: MessageStatus | null
+}
+
+export interface ConversationSummary {
+  id: string
+  type: 'Group' | 'Direct'
+  title: string
+  groupId: string | null
+  otherUserId: string | null
+  topic: GroupTopic | null
+  lastMessage: LastMessage | null
+  unreadCount: number
+  isMuted: boolean
+  canWrite: boolean
+  isQuiet: boolean
+  activityAt: string
+  /** Bis wohin ich gelesen habe. Davon hängt der „Neue Nachrichten“-Trenner ab. */
+  lastReadSeq: number
+  /** Nur privat: Name einer gemeinsamen Gruppe („Ihr kennt euch aus …“). */
+  sharedGroupName: string | null
+}
+
+export interface ConversationList {
+  conversations: ConversationSummary[]
+  totalUnread: number
+}
+
+export interface ReceiptPerson {
+  userId: string
+  displayName: string
+}
+
+export interface MessageReceipts {
+  seq: number
+  readBy: ReceiptPerson[]
+  deliveredOnly: ReceiptPerson[]
+  pendingCount: number
+}
+
+// --- Echtzeit-Ereignisse (neutral, für alle Empfänger gleich) --------------------------------------------
+
+export interface MessageCreatedEvent {
+  conversationId: string
+  messageId: string
+  seq: number
+  senderId: string
+  senderName: string
+  body: string
+  createdAt: string
+}
+
+export interface StatusChangedEvent {
+  conversationId: string
+  readerId: string
+  deliveredSeq: number
+  readSeq: number
+}
+
+export interface TypingEvent {
+  conversationId: string
+  userId: string
+  displayName: string
+}
+
+export type ConversationChangeReason = 'Joined' | 'Revoked' | 'MembersChanged' | 'WritingChanged'
+
+export interface ConversationChangedEvent {
+  conversationId: string | null
+  groupId: string | null
+  reason: ConversationChangeReason
 }

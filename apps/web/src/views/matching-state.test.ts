@@ -37,6 +37,7 @@ const group: GroupSummary = {
   memberCount: 4,
   role: 'Admin',
   isMuted: false,
+  seeksMembers: false,
   joinedAt: '2026-11-25T10:05:00',
   interests: ['Zeichnen', 'Musik'],
   reasons: [

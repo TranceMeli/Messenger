@@ -10,7 +10,7 @@ Status: festgelegt (2026-11-25)
 | Mindestgröße einer neuen Gruppe | 4 Mitglieder (`Matching:MinGroupSize`, änderbar). Der Prompt nennt 3–5 für kleine Gesprächsgruppen |
 | Zeitpunkt des Matchings | **Hintergrundjob** (`BackgroundService`), kein Matching im Onboarding-Request |
 | Gruppennamen | Automatisch aus den zwei stärksten gemeinsamen Interessen, z. B. „Gaming & Zeichnen“. Admins können später umbenennen (Phase 4) |
-| Eigene Interessen | Zuerst nur für den Vorschlagenden sichtbar, für alle erst nach Freigabe. Ohne Matching-Gewicht, bis sie freigegeben sind |
+| Eigene Interessen | Zuerst nur für den Vorschlagenden sichtbar, für alle erst nach Freigabe. Ohne Matching-Gewicht, bis sie freigegeben sind. Freigabe: automatisch ab drei verschiedenen Vorschlagenden, siehe [ADR-006](ADR-006-phase-3-nachtrag.md) |
 | Mindestangabe im Onboarding | 3 Interessen. Ziele und Präferenzen sind optional |
 | Testdaten | Der Entwicklungs-Seed bekommt zusätzliche Testprofile, damit Gruppenbildung lokal sichtbar ist |
 

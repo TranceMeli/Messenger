@@ -37,7 +37,8 @@ internal static class Profiles
         ConversationIntensity intensity = ConversationIntensity.Normal,
         ActivityTimes times = ActivityTimes.None,
         bool allow = true,
-        Guid[]? left = null) =>
+        Guid[]? left = null,
+        Guid[]? blocked = null) =>
         new(
             Id(number),
             interests.ToHashSet(),
@@ -48,7 +49,8 @@ internal static class Profiles
             intensity,
             times,
             allow,
-            left?.ToHashSet());
+            left?.ToHashSet(),
+            blocked?.ToHashSet());
 
     /// <summary>Gruppe mit der angegebenen Zielgröße. Standard 8 entspricht „mittel“, damit die Größe nicht stört.</summary>
     public static GroupProfile Group(int target, params CandidateProfile[] members) =>

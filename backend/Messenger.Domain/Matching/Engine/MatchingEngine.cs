@@ -75,6 +75,12 @@ public sealed partial class MatchingEngine(MatchingOptions options, MatchingCata
             return null;
         }
 
+        // Wer jemanden in der Gruppe blockiert hat oder von ihm blockiert wurde, kommt nicht hinein (ADR-004).
+        if (group.Members.Any(candidate.ConflictsWith))
+        {
+            return null;
+        }
+
         if (group.Members.Count >= Math.Ceiling(group.TargetSize * options.MaxMemberFactor))
         {
             return null;
@@ -94,6 +100,9 @@ public sealed partial class MatchingEngine(MatchingOptions options, MatchingCata
             .OrderByDescending(x => x.Score.Value)
             .ThenBy(x => x.Group.GroupId)
             .ToList();
+
+    /// <summary>Ob eine Gruppe mit so vielen aktiven Mitgliedern zu klein ist und zuerst aufgefüllt werden soll.</summary>
+    public bool IsUnderstaffed(int activeMembers) => activeMembers < options.MinActiveMembers;
 
     /// <summary>Nutzer dürfen nur zugeordnet werden, wenn sie es erlauben und genug Interessen angegeben haben.</summary>
     public bool IsEligible(CandidateProfile candidate) =>

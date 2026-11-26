@@ -40,6 +40,20 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
     {
         var o = jwt.Value;
         bearer.MapInboundClaims = false;
+        // WebSockets können keinen Authorization-Header senden. Für den Hub kommt das Token deshalb als Query-Parameter.
+        bearer.Events = new JwtBearerEvents
+        {
+            OnMessageReceived = context =>
+            {
+                var token = context.Request.Query["access_token"];
+                if (!string.IsNullOrEmpty(token) && context.HttpContext.Request.Path.StartsWithSegments("/hubs"))
+                {
+                    context.Token = token;
+                }
+
+                return Task.CompletedTask;
+            },
+        };
         bearer.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuer = true,
@@ -55,6 +69,12 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
     });
 builder.Services.AddAuthorization();
 
+// --- Echtzeit (SignalR) ----------------------------------------------------------------------
+builder.Services.AddSignalR();
+builder.Services.AddSingleton<Microsoft.AspNetCore.SignalR.IUserIdProvider, Messenger.Api.Hubs.UserIdProvider>();
+// Ersetzt den leeren Sender der Infrastruktur (Registrierung danach gewinnt).
+builder.Services.AddSingleton<Messenger.Application.Messaging.IRealtimeSender, Messenger.Api.Hubs.SignalRRealtimeSender>();
+
 // --- CORS (nur explizit erlaubte Web-Origins, mit Credentials für den Refresh-Cookie) --------
 builder.Services.AddCors(o => o.AddPolicy("web", p =>
 {
@@ -62,7 +82,7 @@ builder.Services.AddCors(o => o.AddPolicy("web", p =>
     {
         p.WithOrigins(authCookie.AllowedOrigins)
             .AllowCredentials()
-            .WithHeaders("Authorization", "Content-Type", RequireCsrfProtectionAttribute.HeaderName)
+            .WithHeaders("Authorization", "Content-Type", RequireCsrfProtectionAttribute.HeaderName, "x-requested-with", "x-signalr-user-agent")
             .WithMethods("GET", "POST", "PUT", "DELETE");
     }
 }));
@@ -82,6 +102,48 @@ builder.Services.AddRateLimiter(o =>
                 Window = TimeSpan.FromSeconds(limits.AuthWindowSeconds),
                 QueueLimit = 0,
             });
+    });
+});
+
+// Meldungen und Nachrichten werden pro angemeldetem Nutzer gezählt, nicht pro IP: Mehrere Menschen hinter einer Adresse
+// blockieren sich nicht gegenseitig.
+static string UserKey(HttpContext context) =>
+    context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+    ?? context.User.FindFirst("sub")?.Value
+    ?? context.Connection.RemoteIpAddress?.ToString()
+    ?? "unknown";
+
+builder.Services.AddRateLimiter(o =>
+{
+    o.AddPolicy("reports", context =>
+    {
+        var limits = context.RequestServices.GetRequiredService<IOptions<RateLimitOptions>>().Value;
+        return RateLimitPartition.GetFixedWindowLimiter(UserKey(context), _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = limits.ReportPermitLimit,
+            Window = TimeSpan.FromSeconds(limits.ReportWindowSeconds),
+            QueueLimit = 0,
+        });
+    });
+    o.AddPolicy("suggestions", context =>
+    {
+        var limits = context.RequestServices.GetRequiredService<IOptions<RateLimitOptions>>().Value;
+        return RateLimitPartition.GetFixedWindowLimiter(UserKey(context), _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = limits.SuggestionPermitLimit,
+            Window = TimeSpan.FromSeconds(limits.SuggestionWindowSeconds),
+            QueueLimit = 0,
+        });
+    });
+    o.AddPolicy("messages", context =>
+    {
+        var limits = context.RequestServices.GetRequiredService<IOptions<RateLimitOptions>>().Value;
+        return RateLimitPartition.GetFixedWindowLimiter(UserKey(context), _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = limits.MessagePermitLimit,
+            Window = TimeSpan.FromSeconds(limits.MessageWindowSeconds),
+            QueueLimit = 0,
+        });
     });
 });
 
@@ -115,11 +177,14 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseCors("web");
-app.UseRateLimiter();
+// Nach der Authentifizierung, damit Begrenzungen pro Nutzer (Meldungen) den Nutzer kennen.
 app.UseAuthentication();
+app.UseRateLimiter();
 app.UseAuthorization();
 
 app.MapControllers();
+// Der Token gilt 15 Minuten. Danach schließt der Server die Verbindung, und der Client verbindet sich mit einem frischen Token neu.
+app.MapHub<Messenger.Api.Hubs.ChatHub>("/hubs/chat", options => options.CloseOnAuthenticationExpiration = true);
 
 app.Run();
 

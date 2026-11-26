@@ -1,6 +1,6 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { MatchingProfile } from '@weeoo/models'
+import type { GroupSummary, MatchingProfile } from '@weeoo/models'
 
 const mocks = vi.hoisted(() => ({
   getMine: vi.fn(),
@@ -12,6 +12,8 @@ const mocks = vi.hoisted(() => ({
   goals: vi.fn(),
   status: vi.fn(),
   mine: vi.fn(),
+  mute: vi.fn(),
+  leave: vi.fn(),
 }))
 
 vi.mock('@/services/api', () => ({
@@ -25,7 +27,7 @@ vi.mock('@/services/api', () => ({
       status: mocks.status,
     },
     catalog: { interests: mocks.interests, goals: mocks.goals },
-    groups: { mine: mocks.mine },
+    groups: { mine: mocks.mine, mute: mocks.mute, leave: mocks.leave },
   },
   apiClient: { refresh: vi.fn() },
 }))
@@ -176,5 +178,53 @@ describe('matching store', () => {
 
     expect(store.profile).toBeNull()
     expect(store.interestCatalog).toHaveLength(1)
+  })
+
+  describe('groups', () => {
+    const group = { id: 'g1', name: 'A', isMuted: false } as GroupSummary
+
+    it('mutes at once and keeps the state when the server accepts', async () => {
+      const store = useMatchingStore()
+      store.groups = [{ ...group }]
+      mocks.mute.mockResolvedValue(undefined)
+
+      await store.setMuted('g1', true)
+
+      expect(mocks.mute).toHaveBeenCalledWith('g1', true)
+      expect(store.groups[0]!.isMuted).toBe(true)
+    })
+
+    it('rolls the mute switch back when the server refuses', async () => {
+      const store = useMatchingStore()
+      store.groups = [{ ...group }]
+      mocks.mute.mockRejectedValue(new Error('offline'))
+
+      await expect(store.setMuted('g1', true)).rejects.toThrow('offline')
+
+      expect(store.groups[0]!.isMuted).toBe(false)
+    })
+
+    it('reloads groups and status after leaving', async () => {
+      const store = useMatchingStore()
+      store.groups = [{ ...group }]
+      mocks.leave.mockResolvedValue(undefined)
+      mocks.mine.mockResolvedValue([])
+      mocks.status.mockResolvedValue({ state: 'Waiting' })
+
+      await store.leaveGroup('g1')
+
+      expect(mocks.leave).toHaveBeenCalledWith('g1')
+      expect(store.groups).toEqual([])
+      expect(store.status?.state).toBe('Waiting')
+    })
+
+    it('does not reload anything when leaving fails', async () => {
+      const store = useMatchingStore()
+      mocks.leave.mockRejectedValue(new Error('x'))
+
+      await expect(store.leaveGroup('g1')).rejects.toThrow()
+
+      expect(mocks.mine).not.toHaveBeenCalled()
+    })
   })
 })

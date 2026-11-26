@@ -1,5 +1,7 @@
 using Messenger.Domain.Groups;
 using Messenger.Domain.Matching;
+using Messenger.Domain.Messaging;
+using Messenger.Domain.Safety;
 using Messenger.Domain.Users;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -19,6 +21,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<InterestCategory> InterestCategories => Set<InterestCategory>();
     public DbSet<Interest> Interests => Set<Interest>();
     public DbSet<UserInterest> UserInterests => Set<UserInterest>();
+    public DbSet<InterestSuggestion> InterestSuggestions => Set<InterestSuggestion>();
     public DbSet<ConversationGoal> ConversationGoals => Set<ConversationGoal>();
     public DbSet<UserGoal> UserGoals => Set<UserGoal>();
     public DbSet<MatchingPreference> MatchingPreferences => Set<MatchingPreference>();
@@ -30,6 +33,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<GroupMember> GroupMembers => Set<GroupMember>();
     public DbSet<GroupAssignment> GroupAssignments => Set<GroupAssignment>();
     public DbSet<GroupJoinHistory> GroupJoinHistory => Set<GroupJoinHistory>();
+
+    public DbSet<Conversation> Conversations => Set<Conversation>();
+    public DbSet<ConversationMember> ConversationMembers => Set<ConversationMember>();
+    public DbSet<Message> Messages => Set<Message>();
+
+    public DbSet<UserBlock> UserBlocks => Set<UserBlock>();
+    public DbSet<UserReport> UserReports => Set<UserReport>();
+    public DbSet<ModerationAction> ModerationActions => Set<ModerationAction>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

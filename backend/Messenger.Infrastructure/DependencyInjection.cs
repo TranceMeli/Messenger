@@ -2,7 +2,11 @@ using Messenger.Application.Auth;
 using Messenger.Application.Catalog;
 using Messenger.Application.Groups;
 using Messenger.Application.Matching;
+using Messenger.Application.Messaging;
+using Messenger.Infrastructure.Messaging;
 using Messenger.Application.Profiles;
+using Messenger.Application.Safety;
+using Messenger.Infrastructure.Safety;
 using Messenger.Domain.Matching.Engine;
 using Messenger.Infrastructure.Auth;
 using Messenger.Infrastructure.Catalog;
@@ -80,6 +84,24 @@ public static class DependencyInjection
         services.AddScoped<IMatchingRunService, MatchingRunService>();
         services.AddScoped<IMatchingStatusService, MatchingStatusService>();
         services.AddScoped<IGroupQueryService, GroupQueryService>();
+        services.AddScoped<IGroupAuthorizer, GroupAuthorizer>();
+        services.AddScoped<IGroupCommandService, GroupCommandService>();
+        services.AddScoped<IUserSafetyService, UserSafetyService>();
+        services.AddScoped<IModerationService, ModerationService>();
+        services.AddScoped<IConversationAuthorizer, ConversationAuthorizer>();
+        services.AddScoped<IConversationProvisioner, ConversationProvisioner>();
+        services.AddScoped<IMessageService, MessageService>();
+        services.AddScoped<IChatService, ChatService>();
+        services.AddScoped<IChatEvents, ChatEvents>();
+
+        services.AddOptions<GroupActivityOptions>().Bind(configuration.GetSection(GroupActivityOptions.SectionName))
+            .Validate(o => o.InactiveAfterDays >= 1, "Groups:InactiveAfterDays muss mindestens 1 sein.")
+            .Validate(o => o.CheckIntervalSeconds >= 1, "Groups:CheckIntervalSeconds muss mindestens 1 sein.")
+            .ValidateOnStart();
+        services.AddScoped<IGroupActivityService, GroupActivityService>();
+        services.AddHostedService<GroupActivityBackgroundService>();
+        // Ohne Echtzeitweg passiert nichts. Die Api ersetzt das durch SignalR.
+        services.AddSingleton<IRealtimeSender, NullRealtimeSender>();
         services.AddHostedService<MatchingBackgroundService>();
     }
 }

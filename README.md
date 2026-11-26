@@ -1,7 +1,7 @@
 # WeeOo
 
 Community-Messenger, der Menschen anhand ihrer Interessen und Ziele automatisch in dauerhafte Gruppen zusammenführt.
-Dieses Repository ist ein Monorepo. Aktueller Stand: **Phase 1 (Projektgrundlage) und Phase 2 (Authentifizierung und Profile)** für die Web-Version.
+Dieses Repository ist ein Monorepo. Aktueller Stand: **Phase 1 bis 5** für die Web-Version: Projektgrundlage, Authentifizierung und Profile, automatisches Matching mit Gruppenbildung, Gruppenverwaltung (Verlassen, Rollen, Blockieren, Melden, Moderation) und der Chat (Gruppenchats, private Unterhaltungen, Echtzeit, Lese- und Zustellstatus, Tippanzeige).
 
 ## Struktur
 
@@ -9,10 +9,13 @@ Dieses Repository ist ein Monorepo. Aktueller Stand: **Phase 1 (Projektgrundlage
 apps/web/            Vue 3 Web-App (Vite, Pinia, Vue Router, Tailwind)
 packages/ui/         Design-Tokens und Basiskomponenten
 packages/api-client/ HTTP-Client mit automatischem Token-Refresh
+packages/signalr-client/ Verbindung zum Chat-Hub (Echtzeit)
 packages/models/     Gemeinsame TypeScript-Typen
 packages/validation/ Client-seitige Validierung
 backend/             ASP.NET Core (.NET 10), Clean Architecture
 docs/decisions/      Architekturentscheidungen (ADR)
+docs/architecture/   Rechte, Sicherheit, UML-Diagramme
+docs/matching/       Funktionsweise der Matching-Engine
 docker/              Dockerfiles und nginx-Konfiguration
 ```
 
@@ -28,9 +31,13 @@ Backend-Projekte: `Messenger.Domain` → `Messenger.Application` → `Messenger.
 
 ```powershell
 npm install
-npm run dev:api     # API auf http://localhost:5272 (Scalar-Doku unter /scalar)
-npm run dev:web     # Web-App auf http://localhost:5173
+npm run dev         # API und Web-App zusammen, mit automatisch freien Ports
 ```
+
+`npm run dev` nimmt 5272 (API) und 5173 (Web), weicht aber auf den nächsten freien Port aus, wenn einer belegt ist, und
+nennt beim Start die Adressen. Die Web-App bekommt die API-Adresse automatisch mit. Die E2E-Tests (`npm run test:e2e`)
+suchen sich ihre Ports ebenfalls selbst. Zum getrennten Starten gibt es weiter `npm run dev:api` (feste Adresse
+http://localhost:5272, Scalar-Doku unter `/scalar`) und `npm run dev:web` (http://localhost:5173).
 
 Die Web-App leitet `/api` per Vite-Proxy an die API weiter. Für den Browser ist alles same-origin,
 dadurch funktioniert der HttpOnly-Refresh-Cookie. In der Entwicklung legt die API die SQLite-Datei `weeoo.db` selbst an und wendet die Migrationen an.
@@ -74,6 +81,12 @@ npm run test:e2e       # Playwright (startet API und Web selbst, frische Datenba
 | `Matching__RunIntervalSeconds` | Abstand zwischen zwei Matching-Läufen (Vorgabe: 60, Entwicklung: 15) |
 | `Matching__MinGroupSize` | Ab wie vielen passenden Nutzern eine neue Gruppe entsteht (Vorgabe: 4) |
 | `Matching__MinAssignmentScore`, `Matching__MinGroupCohesion` | Mindestpassung für eine Zuordnung bzw. für eine neue Gruppe (0,35 bzw. 0,30) |
+| `Matching__MinActiveMembers` | Gruppen darunter gelten als „sucht Mitglieder“ und werden zuerst aufgefüllt (Vorgabe: 3) |
+| `Groups__InactiveAfterDays` | Nach so vielen Tagen ohne Aktivität gilt eine Gruppe als „ruhig“ (Vorgabe: 30) |
+| `Groups__CheckIntervalSeconds`, `Groups__JobEnabled` | Abstand der Prüfung auf ruhige Gruppen (Vorgabe: 3600) und Schalter für den Job |
+| `RateLimiting__MessagePermitLimit`, `RateLimiting__MessageWindowSeconds` | Nachrichten pro Nutzer und Zeitfenster (Vorgabe: 30 pro 60 Sekunden) |
+| `RateLimiting__ReportPermitLimit`, `RateLimiting__ReportWindowSeconds` | Meldungen pro Nutzer und Zeitfenster (Vorgabe: 10 pro 3600 Sekunden) |
+| `RateLimiting__SuggestionPermitLimit`, `RateLimiting__SuggestionWindowSeconds` | Interessen-Vorschläge pro Nutzer und Zeitfenster (Vorgabe: 10 pro 3600 Sekunden) |
 
 ## Datenbank-Migrationen
 
@@ -91,7 +104,11 @@ dotnet ef migrations add <Name> --project Messenger.Infrastructure --startup-pro
 
 Nach dem Onboarding wartet ein Nutzer im Pool. Ein Hintergrundjob (`MatchingBackgroundService`) ordnet Wartende bestehenden Gruppen zu und bildet aus dem Rest neue Gruppen, sobald genug passende Menschen da sind. Die Entscheidungen trifft die reine Matching-Engine, der Lauf speichert sie samt Gründen. Wer eine Gruppe verlassen hat, bekommt sie nie wieder zugeordnet.
 
+## Chat (Kurzfassung, Details in `docs/architecture/messaging.md`)
+
+Jede Gruppe hat einen Gruppenchat. Private Unterhaltungen starten aus der Mitgliederliste einer gemeinsamen Gruppe. Nachrichten werden zuerst gespeichert und sind per REST abrufbar, SignalR (`/hubs/chat`) meldet nur Änderungen in Echtzeit. Jede Nachricht hat eine fortlaufende Nummer, über die ein Client nach einer Verbindungspause nachlädt. Wer eine Gruppe verlässt oder entfernt wird, verliert sofort den Zugriff auf deren Chat. In der Entwicklung leitet der Vite-Proxy `/hubs` per WebSocket an die API weiter.
+
 ## Nicht Teil dieses Stands
 
-Gruppe verlassen, stummschalten und Moderation (Rollen sind angelegt, Berechtigungen folgen), Chat (SignalR), Tauri-Desktop, Capacitor-Mobile, Multi-Device-Sync und Ende-zu-Ende-Verschlüsselung.
+Medien und Anhänge, Push-Benachrichtigungen, Suche, Archiv, Reaktionen, Antworten, Bearbeiten und Löschen von Nachrichten, Online-Status, Datenschutz-Einstellungen (Phase 6), Tauri-Desktop, Capacitor-Mobile, Multi-Device-Sync und Ende-zu-Ende-Verschlüsselung.
 Nachrichten sind **nicht** Ende-zu-Ende-verschlüsselt. E2E ist ein langfristiges Ziel (Phase 10).

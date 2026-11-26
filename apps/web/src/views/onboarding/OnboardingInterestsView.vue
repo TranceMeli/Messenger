@@ -2,7 +2,9 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { MIN_INTERESTS } from '@weeoo/validation'
-import { WAlert, WButton, WChip } from '@weeoo/ui'
+import { WAlert, WButton } from '@weeoo/ui'
+import InterestPicker from '@/components/matching/InterestPicker.vue'
+import InterestSuggest from '@/components/matching/InterestSuggest.vue'
 import OnboardingLayout from '@/components/OnboardingLayout.vue'
 import { toFormError } from '@/lib/errors'
 import { useMatchingStore } from '@/stores/matching'
@@ -30,14 +32,6 @@ onMounted(async () => {
   }
 })
 
-function toggle(id: number, on: boolean) {
-  // Neues Set, damit Vue die Änderung sicher erkennt.
-  const next = new Set(selected.value)
-  if (on) next.add(id)
-  else next.delete(id)
-  selected.value = next
-}
-
 async function next() {
   if (!canContinue.value) return
   saving.value = true
@@ -62,19 +56,9 @@ async function next() {
     <p v-if="loading" class="text-fg-2" role="status">Interessen werden geladen …</p>
     <WAlert v-if="error">{{ error }}</WAlert>
 
-    <div v-if="!loading" class="flex flex-col gap-5">
-      <section v-for="category in matching.interestCatalog" :key="category.id">
-        <h2 class="mb-2 text-sm font-semibold text-fg-2">{{ category.name }}</h2>
-        <div class="flex flex-wrap gap-2">
-          <WChip
-            v-for="interest in category.interests"
-            :key="interest.id"
-            :label="interest.name"
-            :model-value="selected.has(interest.id)"
-            @update:model-value="toggle(interest.id, $event)"
-          />
-        </div>
-      </section>
+    <div v-if="!loading" class="flex flex-col gap-6">
+      <InterestPicker v-model="selected" :categories="matching.interestCatalog" />
+      <InterestSuggest />
     </div>
 
     <template #actions>

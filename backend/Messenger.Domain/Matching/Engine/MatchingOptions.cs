@@ -9,6 +9,12 @@ public sealed class MatchingOptions
     /// <summary>Ab wie vielen passenden Nutzern eine neue Gruppe entsteht (ADR-003).</summary>
     public int MinGroupSize { get; set; } = 4;
 
+    /// <summary>
+    /// Eine Gruppe mit weniger aktiven Mitgliedern gilt als „sucht Mitglieder“ und wird beim Matching vor allen
+    /// anderen aufgefüllt (ADR-004). Sie bleibt trotzdem bestehen, es wird nichts aufgelöst (Prompt 2.4).
+    /// </summary>
+    public int MinActiveMembers { get; set; } = 3;
+
     /// <summary>Mindestangabe an Interessen. Entspricht <c>MatchingPolicy.MinInterests</c> der Application-Schicht.</summary>
     public int MinInterests { get; set; } = 3;
 

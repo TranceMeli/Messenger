@@ -106,3 +106,12 @@ Alle Werte stehen in `MatchingOptions` mit den oben genannten Vorgaben: Mindestg
 ## Tests
 
 `backend/Messenger.Tests/Matching` enthält 88 Testfälle (74 Testmethoden, einige mit mehreren Eingaben) mit Testprofilen aus dem echten Katalog: jedes Kriterium einzeln, alle Modi, Gründe, Ausschlussregeln, Gruppenbewertung und Gruppenbildung mit mehreren Interessen-Clustern, Außenseitern und pausierten Nutzern.
+
+## Einstellungen ändern und Interessen vorschlagen
+
+Siehe [ADR-006](../decisions/ADR-006-phase-3-nachtrag.md).
+
+- **Änderungen wirken auf künftige Läufe.** Wer auf der Seite „Matching“ Interessen, Ziele oder Vorlieben ändert, bleibt in seinen Gruppen. Der nächste Lauf nutzt die neuen Angaben, wenn die Person wieder eine Gruppe sucht oder aufgefüllt wird.
+- **Pause.** „Neue Zuordnungen erlauben“ aus nimmt die Person aus dem Pool, ohne Gruppen zu verlassen.
+- **Vorgeschlagene Interessen haben kein Gewicht.** Solange ein Vorschlag `Pending` ist, kann ihn niemand auswählen, auch die vorschlagende Person nicht. Erst mit der Freigabe (drei verschiedene Vorschlagende) wird er ein normales Interesse, das jeder wählen kann.
+

@@ -90,7 +90,9 @@ test('Interessen lassen sich nach dem Onboarding anpassen, die Auswahl ist vorbe
   await page.getByRole('button', { name: 'Anmelden' }).click()
   await expect(page.getByTestId('matching-status')).toBeVisible()
 
+  // „Interessen anpassen“ führt auf die Seite „Matching“, nicht zurück ins Onboarding.
   await page.getByRole('link', { name: 'Interessen anpassen' }).click()
+  await expect(page).toHaveURL(/\/matching$/)
 
   await expect(page.getByRole('button', { name: 'Zeichnen', exact: true })).toHaveAttribute(
     'aria-pressed',
@@ -102,18 +104,19 @@ test('Interessen lassen sich nach dem Onboarding anpassen, die Auswahl ist vorbe
   )
 
   await chooseInterests(page, ['Musik'])
-  await page.getByRole('button', { name: 'Weiter' }).click()
-  await page.getByRole('button', { name: 'Überspringen' }).click()
-  await page.getByRole('button', { name: /Mit Standardwerten/ }).click()
+  await page.getByRole('button', { name: 'Interessen speichern' }).click()
+  await expect(page.getByText('Interessen gespeichert.')).toBeVisible()
 
-  // Die Änderung ist gespeichert: Beim erneuten Öffnen sind jetzt vier Interessen gewählt.
-  await expect(page.getByTestId('matching-status')).toBeVisible()
-  await page.getByRole('link', { name: 'Interessen anpassen' }).click()
+  // Die Änderung ist gespeichert: Nach dem Neuladen sind Musik und die drei früheren gewählt.
+  await page.reload()
   await expect(page.getByRole('button', { name: 'Musik', exact: true })).toHaveAttribute(
     'aria-pressed',
     'true',
   )
-  await expect(page.getByRole('status').filter({ hasText: '4 gewählt' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Zeichnen', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
 })
 
 test('Der Wartezustand ist per Tastatur bedienbar', async ({ page }) => {
@@ -126,5 +129,5 @@ test('Der Wartezustand ist per Tastatur bedienbar', async ({ page }) => {
   await page.getByRole('link', { name: 'Interessen anpassen' }).focus()
   await page.keyboard.press('Enter')
 
-  await expect(page).toHaveURL(/\/onboarding\/interests/)
+  await expect(page).toHaveURL(/\/matching$/)
 })

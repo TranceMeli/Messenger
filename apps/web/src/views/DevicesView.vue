@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue'
 import type { Device } from '@weeoo/models'
 import { WAlert, WBadge, WButton, WCard } from '@weeoo/ui'
+import BlockedPeople from '@/components/BlockedPeople.vue'
 import { toFormError } from '@/lib/errors'
 import { api } from '@/services/api'
 
@@ -62,7 +63,7 @@ onMounted(load)
   <div class="mx-auto max-w-2xl">
     <h1 class="mb-1 text-3xl font-bold tracking-tight">Geräte</h1>
     <p class="mb-6 text-fg-2">
-      Hier siehst du, wo du angemeldet bist. Melde Geräte ab, die du nicht kennst.
+      Hier siehst du, wo du angemeldet bist. Melde Geräte ab, die du nicht kennst. Darunter findest du deine blockierten Personen.
     </p>
 
     <WAlert v-if="error" class="mb-4">{{ error }}</WAlert>
@@ -99,5 +100,7 @@ onMounted(load)
         >Alle anderen Geräte abmelden</WButton
       >
     </div>
+
+    <BlockedPeople />
   </div>
 </template>

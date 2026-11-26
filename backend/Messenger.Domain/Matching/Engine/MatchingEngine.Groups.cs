@@ -91,7 +91,7 @@ public sealed partial class MatchingEngine
         {
             var provisional = new GroupProfile(Guid.Empty, target, members);
             var best = remaining
-                .Where(c => members.All(m => m.UserId != c.UserId))
+                .Where(c => members.All(m => m.UserId != c.UserId && !m.ConflictsWith(c)))
                 .Select(c => (Candidate: c, Score: Rate(c, provisional).Value))
                 .Where(x => x.Score >= options.MinAssignmentScore)
                 .OrderByDescending(x => x.Score)

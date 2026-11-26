@@ -257,7 +257,21 @@ public sealed class MatchingRunTests : IDisposable
     }
 
     [Fact]
-    public async Task Inactive_groups_do_not_receive_new_members()
+    public async Task Archived_groups_do_not_receive_new_members()
+    {
+        await AddUsersAsync(4, Creative);
+        await RunAsync();
+        await QueryAsync(async db => await db.Groups.ExecuteUpdateAsync(s => s.SetProperty(g => g.Status, GroupStatus.Archived)));
+        await AddUserAsync(Creative);
+
+        var result = await RunAsync();
+
+        Assert.Equal(0, result.AssignedToExistingGroups);
+        Assert.Equal(1, result.UsersStillWaiting);
+    }
+
+    [Fact]
+    public async Task Quiet_groups_still_receive_new_members_because_quiet_is_only_a_label()
     {
         await AddUsersAsync(4, Creative);
         await RunAsync();
@@ -266,8 +280,7 @@ public sealed class MatchingRunTests : IDisposable
 
         var result = await RunAsync();
 
-        Assert.Equal(0, result.AssignedToExistingGroups);
-        Assert.Equal(1, result.UsersStillWaiting);
+        Assert.Equal(1, result.AssignedToExistingGroups);
     }
 
     // --- Ausschlüsse -------------------------------------------------------------------------------------------
@@ -329,9 +342,9 @@ public sealed class MatchingRunTests : IDisposable
             await QueryAsync(db => db.GroupMembers.Where(m => m.Status == GroupMemberStatus.Active).ToListAsync()),
             m => m.UserId == leaver);
 
-        // Steht die alte Gruppe nicht mehr zur Verfügung (hier: inaktiv), entsteht mit drei neuen Gleichgesinnten
+        // Steht die alte Gruppe nicht mehr zur Verfügung (hier: archiviert), entsteht mit drei neuen Gleichgesinnten
         // eine andere Gruppe, in der der Nutzer wieder willkommen ist.
-        await QueryAsync(async db => await db.Groups.ExecuteUpdateAsync(s => s.SetProperty(g => g.Status, GroupStatus.Inactive)));
+        await QueryAsync(async db => await db.Groups.ExecuteUpdateAsync(s => s.SetProperty(g => g.Status, GroupStatus.Archived)));
         await AddUsersAsync(3, Creative);
         var withOthers = await RunAsync();
 

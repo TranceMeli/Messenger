@@ -15,11 +15,18 @@ export default defineConfig({
   server: {
     port: 5173,
     strictPort: true,
-    proxy: { '/api': { target: apiTarget, changeOrigin: false } },
+    proxy: {
+      '/api': { target: apiTarget, changeOrigin: false },
+      // SignalR: WebSocket-Upgrade muss durch den Proxy.
+      '/hubs': { target: apiTarget, changeOrigin: false, ws: true },
+    },
   },
   test: {
     environment: 'jsdom',
     include: ['src/**/*.test.ts'],
     globals: false,
+    // Neben der Terminalausgabe eine JUnit-Datei (apps/web/reports/vitest-junit.xml) für CI und Auswertung.
+    reporters: ['default', 'junit'],
+    outputFile: { junit: 'reports/vitest-junit.xml' },
   },
 })

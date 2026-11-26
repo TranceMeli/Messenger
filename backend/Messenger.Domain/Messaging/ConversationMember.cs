@@ -1,0 +1,24 @@
+namespace Messenger.Domain.Messaging;
+
+/// <summary>
+/// Persönlicher Stand eines Nutzers in einer Unterhaltung: bis wohin zugestellt und gelesen. Statt einer Zeile pro
+/// Nachricht genügen zwei Zeiger, weil Nachrichten in Reihenfolge ihrer Nummer gelesen werden. Die Zeile entsteht bei
+/// Bedarf. Sie gibt kein Recht: Zugriff folgt immer aus Gruppe oder Paar (siehe Rechteprüfer).
+/// </summary>
+public class ConversationMember
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid ConversationId { get; set; }
+    public Guid UserId { get; set; }
+
+    /// <summary>Alles bis zu dieser Nummer ist auf mindestens einem Gerät des Nutzers angekommen.</summary>
+    public long LastDeliveredSeq { get; set; }
+
+    /// <summary>Alles bis zu dieser Nummer hat der Nutzer gelesen.</summary>
+    public long LastReadSeq { get; set; }
+
+    /// <summary>Nur für private Unterhaltungen. Gruppenchats nutzen <c>GroupMember.IsMuted</c>.</summary>
+    public bool IsMuted { get; set; }
+
+    public Conversation? Conversation { get; set; }
+}

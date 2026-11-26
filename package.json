@@ -9,6 +9,7 @@
     "packages/*"
   ],
   "scripts": {
+    "dev": "node scripts/dev.mjs",
     "dev:web": "npm run dev -w @weeoo/web",
     "dev:api": "dotnet run --project backend/Messenger.Api --launch-profile http",
     "build:web": "npm run build -w @weeoo/web",

@@ -5,6 +5,13 @@
 /* Tailwind soll auch die Klassen der gemeinsamen UI-Komponenten finden. */
 @source '../../../packages/ui/src';
 
+/* Breakpoints wie in den Mockups (Material: Compact bis 599, Medium ab 600, Expanded ab 840, Large ab 1200). */
+@theme {
+  --breakpoint-medium: 600px;
+  --breakpoint-expanded: 840px;
+  --breakpoint-large: 1200px;
+}
+
 @layer base {
   html {
     font-family: var(--font-sans);
