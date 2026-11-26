@@ -1,0 +1,53 @@
+/*
+ * Tailwind-v4-Theme: bildet die Tokens aus tokens.css auf Utility-Klassen ab
+ * (z. B. bg-surface, text-fg-2, border-line, rounded-md).
+ * Einbinden in der App-CSS nach `@import 'tailwindcss'`.
+ */
+@theme inline {
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --color-app: var(--wo-app);
+  --color-surface: var(--wo-surface);
+  --color-surface-2: var(--wo-surface-2);
+  --color-surface-3: var(--wo-surface-3);
+  --color-elevated: var(--wo-surface-elevated);
+  --color-line: var(--wo-line);
+  --color-divider: var(--wo-divider);
+
+  --color-fg: var(--wo-fg);
+  --color-fg-2: var(--wo-fg-2);
+  --color-fg-3: var(--wo-fg-3);
+  --color-fg-disabled: var(--wo-fg-disabled);
+  --color-fg-inverse: var(--wo-fg-inverse);
+  --color-on-primary: var(--wo-on-primary);
+
+  --color-primary: var(--wo-primary);
+  --color-primary-hover: var(--wo-primary-hover);
+  --color-primary-pressed: var(--wo-primary-pressed);
+  --color-primary-soft: var(--wo-primary-soft);
+  --color-primary-soft-fg: var(--wo-primary-soft-fg);
+  --color-secondary: var(--wo-secondary);
+  --color-focus: var(--wo-focus);
+  --color-select-border: var(--wo-select-border);
+
+  --color-success: var(--wo-success);
+  --color-success-bg: var(--wo-success-bg);
+  --color-success-fg: var(--wo-success-fg);
+  --color-warning-bg: var(--wo-warning-bg);
+  --color-warning-fg: var(--wo-warning-fg);
+  --color-danger: var(--wo-danger);
+  --color-danger-bg: var(--wo-danger-bg);
+  --color-danger-fg: var(--wo-danger-fg);
+  --color-info-bg: var(--wo-info-bg);
+  --color-info-fg: var(--wo-info-fg);
+
+  --color-honey-500: var(--brand-honey-500);
+  --color-navy-900: var(--brand-navy-900);
+  --color-navy-800: var(--brand-navy-800);
+  --color-honey-300: var(--brand-honey-300);
+
+  --radius-sm: var(--wo-radius-sm);
+  --radius-md: var(--wo-radius-md);
+  --radius-lg: var(--wo-radius-lg);
+  --radius-xl: var(--wo-radius-xl);
+}

@@ -1,0 +1,19 @@
+# WeeOo Web (Vue 3, Vite) hinter nginx. nginx reicht /api an die API weiter,
+# dadurch ist alles same-origin und der HttpOnly-Refresh-Cookie funktioniert (ADR-001).
+FROM node:24-alpine AS build
+WORKDIR /src
+COPY package.json package-lock.json tsconfig.base.json ./
+COPY apps/web/package.json apps/web/
+COPY packages/models/package.json packages/models/
+COPY packages/validation/package.json packages/validation/
+COPY packages/api-client/package.json packages/api-client/
+COPY packages/ui/package.json packages/ui/
+RUN npm ci
+COPY apps/ apps/
+COPY packages/ packages/
+RUN npm run build -w @weeoo/web
+
+FROM nginx:1.27-alpine
+COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /src/apps/web/dist /usr/share/nginx/html
+EXPOSE 80

@@ -1,0 +1,32 @@
+# .NET
+bin/
+obj/
+*.db
+*.db-shm
+*.db-wal
+*.log
+api-dev.err
+.vs/
+*.user
+TestResults/
+
+# Node
+node_modules/
+dist/
+.vite/
+*.tsbuildinfo
+coverage/
+playwright-report/
+test-results/
+
+# Umgebung und Secrets
+.env
+.env.*
+!.env.example
+appsettings.Production.json
+secrets.json
+
+# Sonstiges
+.DS_Store
+Thumbs.db
+.claude/settings.local.json

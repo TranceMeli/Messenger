@@ -1,0 +1,17 @@
+# WeeOo API (ASP.NET Core, .NET 10)
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /src
+COPY backend/ ./backend/
+RUN dotnet publish backend/Messenger.Api/Messenger.Api.csproj -c Release -o /app/publish
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+WORKDIR /app
+COPY --from=build /app/publish .
+
+# SQLite-Datei liegt im Volume /data (siehe docker-compose.yml).
+ENV ASPNETCORE_URLS=http://+:8080 \
+    ConnectionStrings__Default="Data Source=/data/weeoo.db" \
+    Database__MigrateOnStartup=true \
+    Https__RedirectEnabled=false
+EXPOSE 8080
+ENTRYPOINT ["dotnet", "Messenger.Api.dll"]

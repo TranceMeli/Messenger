@@ -1,0 +1,144 @@
+/*
+ * WeeOo Design Tokens (Design System 1.0).
+ * Komponenten greifen nur auf diese semantischen Variablen zu, nie auf Hex-Werte.
+ * Hell ist der Standard. Dunkel wird über [data-theme='dark'] am <html>-Element aktiviert.
+ */
+
+:root {
+  /* Markenfarben (themeunabhängig) */
+  --brand-honey-100: #fff5d9;
+  --brand-honey-200: #fce8b2;
+  --brand-honey-300: #fbdd86;
+  --brand-honey-400: #f8c94f;
+  --brand-honey-500: #f4b72f;
+  --brand-honey-600: #dfa21c;
+  --brand-honey-700: #b98212;
+  --brand-navy-950: #101827;
+  --brand-navy-900: #17243a;
+  --brand-navy-800: #21334d;
+  --brand-navy-700: #293b57;
+
+  /* Oberflächen */
+  --wo-app: #f5f7fa;
+  --wo-surface: #ffffff;
+  --wo-surface-2: #eef1f5;
+  --wo-surface-3: #e5eaf0;
+  --wo-surface-elevated: #ffffff;
+  --wo-line: #d6dde7;
+  --wo-divider: #e8ecf1;
+
+  /* Text. fg-3 nur für Platzhalter und Icons, für kleine Texte fg-2 verwenden (Kontrast). */
+  --wo-fg: #17243a;
+  --wo-fg-2: #526176;
+  --wo-fg-3: #718096;
+  --wo-fg-disabled: #a5afbd;
+  --wo-fg-inverse: #ffffff;
+  --wo-on-primary: #17243a;
+
+  /* Interaktion */
+  --wo-primary: #f4b72f;
+  --wo-primary-hover: #e5a817;
+  --wo-primary-pressed: #c98e0b;
+  --wo-primary-soft: #fff1c7;
+  --wo-primary-soft-fg: #684a0a;
+  --wo-secondary: #17243a;
+  --wo-secondary-hover: #293b57;
+  --wo-focus: #397cc5;
+  --wo-selection: #fce8b2;
+  /* Rahmen ausgewählter Elemente (Chips, Optionen). Honey 700, damit die Auswahl auch ohne Farbwahrnehmung am Rahmen erkennbar ist. */
+  --wo-select-border: #b98212;
+
+  /* Status */
+  --wo-success: #23845b;
+  --wo-success-bg: #e4f5ec;
+  --wo-success-fg: #17613f;
+  --wo-warning: #a96708;
+  --wo-warning-bg: #fff1d6;
+  --wo-warning-fg: #80500c;
+  --wo-danger: #c73535;
+  --wo-danger-bg: #fce8e8;
+  --wo-danger-fg: #a92727;
+  --wo-info: #2867ac;
+  --wo-info-bg: #e6f1fd;
+  --wo-info-fg: #245a91;
+
+  /* Chat (für Phase 5 vorbereitet) */
+  --wo-chat-incoming: #ffffff;
+  --wo-chat-outgoing: #fff0bf;
+  --wo-chat-outgoing-fg: #302713;
+
+  --wo-radius-sm: 6px;
+  --wo-radius-md: 10px;
+  --wo-radius-lg: 14px;
+  --wo-radius-xl: 20px;
+
+  color-scheme: light;
+}
+
+[data-theme='dark'] {
+  --wo-app: #101827;
+  --wo-surface: #17243a;
+  --wo-surface-2: #1e2d43;
+  --wo-surface-3: #293b57;
+  --wo-surface-elevated: #24344b;
+  --wo-line: #34445c;
+  --wo-divider: #29394f;
+
+  --wo-fg: #f5f7fa;
+  --wo-fg-2: #b4c0d0;
+  --wo-fg-3: #91a0b4;
+  --wo-fg-disabled: #68778c;
+  --wo-fg-inverse: #17243a;
+  --wo-on-primary: #17243a;
+
+  --wo-primary: #f8c94f;
+  --wo-primary-hover: #ffd66d;
+  --wo-primary-pressed: #e5a817;
+  --wo-primary-soft: #45391f;
+  --wo-primary-soft-fg: #f8c94f;
+  --wo-secondary: #f5f7fa;
+  --wo-secondary-hover: #dde5ef;
+  --wo-focus: #75b7ff;
+  --wo-selection: #59471f;
+  --wo-select-border: #f8c94f;
+
+  --wo-success: #4ccb8a;
+  --wo-success-bg: #173a2c;
+  --wo-success-fg: #4ccb8a;
+  --wo-warning: #f3bc52;
+  --wo-warning-bg: #46351c;
+  --wo-warning-fg: #f3bc52;
+  --wo-danger: #ff7777;
+  --wo-danger-bg: #492626;
+  --wo-danger-fg: #ff9a9a;
+  --wo-info: #75b7ff;
+  --wo-info-bg: #1c3552;
+  --wo-info-fg: #75b7ff;
+
+  --wo-chat-incoming: #1e2d43;
+  --wo-chat-outgoing: #4b3b1c;
+  --wo-chat-outgoing-fg: #fff4d5;
+
+  color-scheme: dark;
+}
+
+/* Sichtbarer Fokus für alle interaktiven Elemente (WCAG). */
+:focus-visible {
+  outline: 3px solid var(--wo-focus);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--wo-selection);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

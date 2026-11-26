@@ -1,0 +1,85 @@
+using Messenger.Application.Auth;
+using Messenger.Application.Catalog;
+using Messenger.Application.Groups;
+using Messenger.Application.Matching;
+using Messenger.Application.Profiles;
+using Messenger.Domain.Matching.Engine;
+using Messenger.Infrastructure.Auth;
+using Messenger.Infrastructure.Catalog;
+using Messenger.Infrastructure.Groups;
+using Messenger.Infrastructure.Matching;
+using Messenger.Infrastructure.Persistence;
+using Messenger.Infrastructure.Profiles;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Messenger.Infrastructure;
+
+public static class DependencyInjection
+{
+    public const string MatchingSection = "Matching";
+
+    public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddOptions<JwtOptions>()
+            .Bind(configuration.GetSection(JwtOptions.SectionName))
+            .Validate(o => o.SigningKey.Length >= 32,
+                "Jwt:SigningKey muss mindestens 32 Zeichen lang sein (per Umgebungsvariable Jwt__SigningKey setzen).")
+            .ValidateOnStart();
+
+        var connectionString = configuration.GetConnectionString("Default")
+                               ?? "Data Source=weeoo.db";
+        services.AddDbContext<AppDbContext>(o => o.UseSqlite(connectionString));
+
+        services.AddIdentityCore<ApplicationUser>(o =>
+            {
+                o.Password.RequiredLength = AuthPolicy.PasswordMinLength;
+                o.Password.RequireDigit = true;
+                o.Password.RequireLowercase = true;
+                o.Password.RequireUppercase = true;
+                o.Password.RequireNonAlphanumeric = false;
+                o.User.RequireUniqueEmail = true;
+                o.Lockout.MaxFailedAccessAttempts = 5;
+                o.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+                o.Lockout.AllowedForNewUsers = true;
+            })
+            .AddEntityFrameworkStores<AppDbContext>();
+
+        services.AddSingleton(TimeProvider.System);
+        services.AddScoped<ITokenService, TokenService>();
+        services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IDeviceService, DeviceService>();
+        services.AddScoped<IProfileService, ProfileService>();
+        services.AddScoped<ICatalogService, CatalogService>();
+        services.AddScoped<IMatchingProfileService, MatchingProfileService>();
+        services.AddScoped<DevelopmentSeeder>();
+
+        AddMatching(services, configuration);
+        return services;
+    }
+
+    /// <summary>
+    /// Matching-Engine, Lauf und Hintergrundjob. Engine-Werte (Mindestgröße, Gewichte, Schwellen) und Job-Werte
+    /// (Intervall, Ein/Aus) kommen aus demselben Konfigurationsabschnitt „Matching“ (ADR-003).
+    /// </summary>
+    private static void AddMatching(IServiceCollection services, IConfiguration configuration)
+    {
+        var section = configuration.GetSection(MatchingSection);
+        services.AddOptions<MatchingOptions>().Bind(section)
+            .Validate(o => o.MinGroupSize >= 2, "Matching:MinGroupSize muss mindestens 2 sein.")
+            .Validate(o => o.MinAssignmentScore is >= 0 and <= 1, "Matching:MinAssignmentScore muss zwischen 0 und 1 liegen.")
+            .ValidateOnStart();
+        services.AddOptions<MatchingJobOptions>().Bind(section)
+            .Validate(o => o.RunIntervalSeconds >= 1, "Matching:RunIntervalSeconds muss mindestens 1 sein.")
+            .ValidateOnStart();
+
+        // Singleton, weil der Zeitpunkt des letzten Laufs über alle Anfragen hinweg gelten soll.
+        services.AddSingleton<IMatchingRunState, MatchingRunState>();
+        services.AddScoped<IMatchingRunService, MatchingRunService>();
+        services.AddScoped<IMatchingStatusService, MatchingStatusService>();
+        services.AddScoped<IGroupQueryService, GroupQueryService>();
+        services.AddHostedService<MatchingBackgroundService>();
+    }
+}

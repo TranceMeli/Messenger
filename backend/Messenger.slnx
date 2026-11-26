@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="Messenger.Api/Messenger.Api.csproj" />
+  <Project Path="Messenger.Application/Messenger.Application.csproj" />
+  <Project Path="Messenger.Domain/Messenger.Domain.csproj" />
+  <Project Path="Messenger.Infrastructure/Messenger.Infrastructure.csproj" />
+  <Project Path="Messenger.Tests/Messenger.Tests.csproj" />
+</Solution>

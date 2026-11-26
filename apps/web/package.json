@@ -1,0 +1,25 @@
+{
+  "name": "@weeoo/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "vue-tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^5.3.0",
+    "@weeoo/api-client": "*",
+    "@weeoo/models": "*",
+    "@weeoo/ui": "*",
+    "@weeoo/validation": "*",
+    "axios": "^1.21.1",
+    "pinia": "^4.1.0",
+    "vue": "^3.5.46",
+    "vue-router": "^5.5.1"
+  }
+}
