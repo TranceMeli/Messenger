@@ -1,7 +1,9 @@
 # WeeOo
 
 Community-Messenger, der Menschen anhand ihrer Interessen und Ziele automatisch in dauerhafte Gruppen zusammenführt.
-Dieses Repository ist ein Monorepo. Aktueller Stand: **Phase 1 bis 5** für die Web-Version: Projektgrundlage, Authentifizierung und Profile, automatisches Matching mit Gruppenbildung, Gruppenverwaltung (Verlassen, Rollen, Blockieren, Melden, Moderation) und der Chat (Gruppenchats, private Unterhaltungen, Echtzeit, Lese- und Zustellstatus, Tippanzeige).
+Dieses Repository ist ein Monorepo. Aktueller Stand: **Phase 1 bis 5** für die Web-Version (Projektgrundlage, Authentifizierung und Profile, automatisches Matching mit Gruppenbildung, Gruppenverwaltung mit Moderation, Chat in Echtzeit) und **Phase 6, Schritt 1 bis 4**: Bearbeiten und Löschen, Antworten und Reaktionen, Dateien und Bilder, Archiv, Anheften und Emoji-Knopf.
+
+Eine ausführliche Dokumentation mit Architektur, Betrieb, API-Referenz und Fehlerbehebung steht in [docs/documents.md](docs/documents.md).
 
 ## Struktur
 
@@ -84,6 +86,9 @@ npm run test:e2e       # Playwright (startet API und Web selbst, frische Datenba
 | `Matching__MinActiveMembers` | Gruppen darunter gelten als „sucht Mitglieder“ und werden zuerst aufgefüllt (Vorgabe: 3) |
 | `Groups__InactiveAfterDays` | Nach so vielen Tagen ohne Aktivität gilt eine Gruppe als „ruhig“ (Vorgabe: 30) |
 | `Groups__CheckIntervalSeconds`, `Groups__JobEnabled` | Abstand der Prüfung auf ruhige Gruppen (Vorgabe: 3600) und Schalter für den Job |
+| `Media__RootPath` | Ordner für Anhänge (Vorgabe: `media` im API-Ordner, in Docker `/data/media` im Volume) |
+| `Media__MaxBytes`, `Media__ThumbnailPixels`, `Media__MaxPixels` | Größte Datei (Vorgabe 10 MB), Seitenlänge der Vorschau (480) und größte Bildpunktzahl (40 Mio.) |
+| `Messaging__EditWindowMinutes` | So lange nach dem Senden lässt sich eine Nachricht bearbeiten (Vorgabe: 15) |
 | `RateLimiting__MessagePermitLimit`, `RateLimiting__MessageWindowSeconds` | Nachrichten pro Nutzer und Zeitfenster (Vorgabe: 30 pro 60 Sekunden) |
 | `RateLimiting__ReportPermitLimit`, `RateLimiting__ReportWindowSeconds` | Meldungen pro Nutzer und Zeitfenster (Vorgabe: 10 pro 3600 Sekunden) |
 | `RateLimiting__SuggestionPermitLimit`, `RateLimiting__SuggestionWindowSeconds` | Interessen-Vorschläge pro Nutzer und Zeitfenster (Vorgabe: 10 pro 3600 Sekunden) |
@@ -110,5 +115,5 @@ Jede Gruppe hat einen Gruppenchat. Private Unterhaltungen starten aus der Mitgli
 
 ## Nicht Teil dieses Stands
 
-Medien und Anhänge, Push-Benachrichtigungen, Suche, Archiv, Reaktionen, Antworten, Bearbeiten und Löschen von Nachrichten, Online-Status, Datenschutz-Einstellungen (Phase 6), Tauri-Desktop, Capacitor-Mobile, Multi-Device-Sync und Ende-zu-Ende-Verschlüsselung.
+Suche, Push-Benachrichtigungen, Online-Status und Datenschutz-Einstellungen (Phase 6, Schritt 5 bis 7), Tauri-Desktop, Capacitor-Mobile, Multi-Device-Sync und Ende-zu-Ende-Verschlüsselung.
 Nachrichten sind **nicht** Ende-zu-Ende-verschlüsselt. E2E ist ein langfristiges Ziel (Phase 10).

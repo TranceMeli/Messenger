@@ -96,6 +96,12 @@ public sealed class UserSafetyService(
             return Result.Failure(new Error(ErrorCode.Validation, "Du kannst deine eigene Nachricht nicht melden."));
         }
 
+        // Von einer gelöschten Nachricht gibt es keinen Text mehr, den die Moderation beurteilen könnte.
+        if (message.IsDeleted)
+        {
+            return Result.Failure(new Error(ErrorCode.Conflict, "Diese Nachricht wurde gelöscht und lässt sich nicht mehr melden."));
+        }
+
         var groupId = access.Value.GroupId ?? await SharedGroupAsync(userId, message.SenderId, ct);
         if (groupId is null)
         {
@@ -104,7 +110,14 @@ public sealed class UserSafetyService(
                 "Für diese Nachricht ist keine Moderation zuständig, weil ihr keine Gruppe mehr teilt. Du kannst die Person blockieren."));
         }
 
-        var snapshot = new MessageSnapshot(message.Id, message.Body, message.CreatedAt, access.Value.Type);
+        // Die Moderation sieht den Text und den Namen der Datei. Die Datei selbst ist keine Kopie: Löscht der Absender die
+        // Nachricht, ist sie weg (siehe messaging.md).
+        var attachmentName = await db.MessageAttachments.AsNoTracking().Where(a => a.MessageId == message.Id)
+            .Select(a => a.FileName).FirstOrDefaultAsync(ct);
+        var reportedText = attachmentName is null
+            ? message.Body
+            : string.Join('\n', new[] { message.Body, $"[Anhang: {attachmentName}]" }.Where(t => t.Length > 0));
+        var snapshot = new MessageSnapshot(message.Id, reportedText, message.CreatedAt, access.Value.Type);
         return await ReportCoreAsync(userId, groupId.Value, message.SenderId, reason, details, snapshot, ct);
     }
 

@@ -1,19 +1,27 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
-import { WAlert, WAvatar, WButton } from '@weeoo/ui'
-import { buildTimeline } from '@/lib/chatFormat'
+import type { ReplyPreview } from '@weeoo/models'
+import { WAlert, WAvatar, WButton, WDialog } from '@weeoo/ui'
+import { buildTimeline, formatClock, quoteOf } from '@/lib/chatFormat'
+import { toFormError } from '@/lib/errors'
 import { topicStyle } from '@/lib/topics'
+import { useAuthStore } from '@/stores/auth'
 import { useChatStore } from '@/stores/chat'
 import ChatIcon from './ChatIcon.vue'
+import ConversationMenu from './ConversationMenu.vue'
 import Composer from './Composer.vue'
 import MessageList from './MessageList.vue'
 import ReportDialog, { type ReportedMessage } from '../ReportDialog.vue'
+import ImageViewer from './ImageViewer.vue'
+import ReactionsDialog from './ReactionsDialog.vue'
 import ReceiptsDialog from './ReceiptsDialog.vue'
 import TypingIndicator from './TypingIndicator.vue'
 
 const props = defineProps<{ conversationId: string }>()
 const chat = useChatStore()
+const auth = useAuthStore()
+const meId = computed(() => auth.user?.id ?? '')
 
 const summary = computed(() => chat.summary(props.conversationId))
 const thread = computed(() => chat.thread(props.conversationId))
@@ -49,6 +57,120 @@ function onReported() {
   noticeTimer = setTimeout(() => (notice.value = null), 8000)
 }
 const muteError = ref<string | null>(null)
+
+// --- Bearbeiten und Löschen ---------------------------------------------------------------------------------
+const editing = ref<{ seq: number; text: string } | null>(null)
+const deleting = ref<{ seq: number; byModeration: boolean } | null>(null)
+const deleteBusy = ref(false)
+const actionError = ref<string | null>(null)
+
+function onMenuDone(message: string) {
+  actionError.value = null
+  notice.value = message
+  clearTimeout(noticeTimer)
+  noticeTimer = setTimeout(() => (notice.value = null), 4000)
+}
+
+function startEdit(seq: number) {
+  const message = thread.value.messages.find((m) => m.seq === seq)
+  if (!message || !message.isMine || message.isDeleted) return
+  actionError.value = null
+  replying.value = null
+  editing.value = { seq, text: message.body }
+}
+
+// --- Antworten und Reaktionen -------------------------------------------------------------------------------
+const replying = ref<ReplyPreview | null>(null)
+const reactionsSeq = ref<number | null>(null)
+const listRef = ref<InstanceType<typeof MessageList> | null>(null)
+
+function startReply(seq: number) {
+  const message = thread.value.messages.find((m) => m.seq === seq)
+  if (!message || message.isDeleted) return
+  actionError.value = null
+  editing.value = null
+  replying.value = quoteOf(message)
+}
+
+// --- Dateien ------------------------------------------------------------------------------------------------
+const composerRef = ref<InstanceType<typeof Composer> | null>(null)
+const viewerSeq = ref<number | null>(null)
+const viewerMessage = computed(() => thread.value.messages.find((m) => m.seq === viewerSeq.value))
+
+function attach(file: File, caption: string) {
+  const reply = replying.value ?? undefined
+  replying.value = null
+  void chat.sendAttachment(props.conversationId, file, caption, reply)
+}
+
+/** „Andere Datei wählen“: Die gescheiterte Nachricht verschwindet, die Dateiauswahl öffnet sich. */
+function replaceFile(localId: string) {
+  chat.discard(props.conversationId, localId)
+  composerRef.value?.pick('file')
+}
+
+function send(text: string) {
+  const reply = replying.value ?? undefined
+  replying.value = null
+  void chat.send(props.conversationId, text, reply)
+}
+
+async function react(seq: number, emoji: string) {
+  actionError.value = null
+  try {
+    await chat.toggleReaction(props.conversationId, seq, emoji)
+  } catch (e) {
+    actionError.value = toFormError(e).message
+  }
+}
+
+/** Springt zur Originalnachricht. Liegt sie weiter oben, wird erst nachgeladen, aber nicht endlos. */
+async function jumpTo(seq: number) {
+  let pages = 0
+  while (
+    !thread.value.messages.some((m) => m.seq === seq) &&
+    thread.value.hasMoreOlder &&
+    pages++ < 10
+  )
+    await chat.loadOlder(props.conversationId)
+  await nextTick()
+  if (!listRef.value?.scrollToMessage(seq))
+    actionError.value = 'Die Nachricht ist nicht mehr verfügbar.'
+}
+
+async function saveEdit(text: string) {
+  if (!editing.value) return
+  actionError.value = null
+  try {
+    await chat.editMessage(props.conversationId, editing.value.seq, text)
+    editing.value = null
+  } catch (e) {
+    // Meist ist das Fenster inzwischen zu. Die Meldung des Servers sagt es, das Feld bleibt zum Kopieren stehen.
+    actionError.value = toFormError(e).message
+  }
+}
+
+function askDelete(seq: number) {
+  const message = thread.value.messages.find((m) => m.seq === seq)
+  if (!message || message.isDeleted) return
+  actionError.value = null
+  deleting.value = { seq, byModeration: !message.isMine }
+}
+
+async function confirmDelete() {
+  if (!deleting.value) return
+  deleteBusy.value = true
+  try {
+    await chat.deleteMessage(props.conversationId, deleting.value.seq)
+    if (editing.value?.seq === deleting.value.seq) editing.value = null
+    deleting.value = null
+  } catch (e) {
+    deleting.value = null
+    actionError.value = toFormError(e).message
+  } finally {
+    deleteBusy.value = false
+  }
+}
 
 const items = computed(() =>
   buildTimeline(
@@ -154,12 +276,20 @@ const sayHello = () => void chat.send(props.conversationId, 'Hallo 👋')
       >
         <ChatIcon name="info" :size="22" />
       </RouterLink>
+      <!-- Anheften, Archivieren und mehr. Auf Touch-Geräten ist das der Weg dorthin. -->
+      <ConversationMenu
+        variant="header"
+        :conversation="summary"
+        @done="onMenuDone"
+        @error="actionError = $event"
+      />
     </header>
 
     <WAlert v-if="muteError" class="m-2">{{ muteError }}</WAlert>
     <WAlert v-if="notice" variant="success" class="m-2" data-testid="report-notice">{{
       notice
     }}</WAlert>
+    <WAlert v-if="actionError" class="m-2" data-testid="action-error">{{ actionError }}</WAlert>
 
     <!-- Laden: Skelett statt eines Sprungs -->
     <div
@@ -213,13 +343,26 @@ const sayHello = () => void chat.send(props.conversationId, 'Hallo 👋')
 
     <MessageList
       v-else
+      ref="listRef"
       :items="items"
       :group="isGroup"
       :has-more-older="thread.hasMoreOlder"
       :loading-older="thread.loadingOlder"
+      :can-delete-for-others="summary.canDeleteForOthers"
+      :can-interact="summary.canWrite"
+      :me-id="meId"
       @load-older="chat.loadOlder(conversationId)"
       @receipts="receiptSeq = $event"
       @report="reportMessage"
+      @edit="startEdit"
+      @delete="askDelete"
+      @reply="startReply"
+      @open-image="viewerSeq = $event"
+      @cancel-upload="chat.cancelUpload(conversationId, $event)"
+      @replace-file="replaceFile"
+      @react="react"
+      @reactions="reactionsSeq = $event"
+      @jump="jumpTo"
       @retry="chat.retry(conversationId, $event)"
       @discard="chat.discard(conversationId, $event)"
       @at-bottom="chat.setAtBottom($event)"
@@ -233,9 +376,17 @@ const sayHello = () => void chat.send(props.conversationId, 'Hallo 👋')
 
     <Composer
       v-if="summary.canWrite"
+      ref="composerRef"
       :conversation-id="conversationId"
-      @send="chat.send(conversationId, $event)"
+      :editing="editing"
+      :replying-to="replying"
+      :me-id="meId"
+      @send="send"
       @typing="chat.typing(conversationId)"
+      @save="saveEdit"
+      @cancel-edit="editing = null"
+      @cancel-reply="replying = null"
+      @attach="attach"
     />
     <!-- Schreibgeschützt: kein Grund genannt. Der Text ist für „Gruppe weg“ und „blockiert“ derselbe. -->
     <div v-else class="border-t border-divider bg-surface px-4 pt-3 pb-4" data-testid="read-only">
@@ -248,6 +399,52 @@ const sayHello = () => void chat.send(props.conversationId, 'Hallo 👋')
       </div>
     </div>
 
+    <WDialog
+      :open="deleting !== null"
+      :title="deleting?.byModeration ? 'Als Moderation löschen?' : 'Für alle löschen?'"
+      @close="deleting = null"
+    >
+      <p>
+        Die Nachricht verschwindet für alle in diesem Chat. Stattdessen steht dort „{{
+          deleting?.byModeration
+            ? 'Diese Nachricht wurde von der Moderation gelöscht'
+            : 'Diese Nachricht wurde gelöscht'
+        }}“. Das lässt sich nicht rückgängig machen.
+      </p>
+      <template #actions>
+        <WButton variant="secondary" :disabled="deleteBusy" @click="deleting = null"
+          >Abbrechen</WButton
+        >
+        <WButton
+          variant="danger"
+          :loading="deleteBusy"
+          data-autofocus
+          data-testid="confirm-delete"
+          @click="confirmDelete"
+          >Für alle löschen</WButton
+        >
+      </template>
+    </WDialog>
+
+    <ImageViewer
+      :open="viewerSeq !== null && !!viewerMessage?.attachment"
+      :conversation-id="conversationId"
+      :seq="viewerSeq"
+      :file-name="viewerMessage?.attachment?.fileName ?? ''"
+      :caption="viewerMessage?.body"
+      :meta="
+        viewerMessage
+          ? `${viewerMessage.senderName} · ${formatClock(viewerMessage.createdAt)}`
+          : undefined
+      "
+      @close="viewerSeq = null"
+    />
+    <ReactionsDialog
+      :conversation-id="conversationId"
+      :seq="reactionsSeq"
+      :me-id="meId"
+      @close="reactionsSeq = null"
+    />
     <ReceiptsDialog
       :conversation-id="conversationId"
       :seq="receiptSeq"

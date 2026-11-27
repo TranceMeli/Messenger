@@ -68,7 +68,7 @@ public sealed class RealtimeTests : IAsyncLifetime
     private async Task<Person> ConnectAsync(Person person)
     {
         var connection = BuildConnection(person.Token);
-        foreach (var name in new[] { "MessageCreated", "StatusChanged", "Typing", "ConversationChanged" })
+        foreach (var name in new[] { "MessageCreated", "MessageEdited", "MessageDeleted", "ReactionsChanged", "StatusChanged", "Typing", "ConversationChanged" })
         {
             connection.On<JsonElement>(name, data => person.Events.Enqueue((name, data)));
         }
@@ -204,6 +204,194 @@ public sealed class RealtimeTests : IAsyncLifetime
     }
 
     // --- Nachrichten -------------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task Archiving_tells_the_other_devices_of_the_same_person_and_nobody_else()
+    {
+        var t = await TrioAsync();
+        var secondDevice = await ConnectAsync(new Person(t.A.Client, t.A.UserId, t.A.Token));
+
+        var response = await t.A.Client.PutAsJsonAsync($"/api/conversations/{t.Chat}/archive", new SetConversationArchivedRequest(true));
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        var changed = await NextAsync(secondDevice, "ConversationChanged", e => e.GetProperty("reason").GetString() == "ListChanged");
+        Assert.Equal(t.Chat, Id(changed, "conversationId"));
+        await NoneAsync(t.B, "ConversationChanged", e => e.GetProperty("reason").GetString() == "ListChanged");
+        await NoneAsync(t.C, "ConversationChanged", e => e.GetProperty("reason").GetString() == "ListChanged");
+    }
+
+    [Fact]
+    public async Task A_message_that_brings_a_chat_back_tells_only_the_people_it_concerns()
+    {
+        var t = await TrioAsync();
+        await t.B.Client.PutAsJsonAsync($"/api/conversations/{t.Chat}/archive", new SetConversationArchivedRequest(true));
+        await NextAsync(t.B, "ConversationChanged", e => e.GetProperty("reason").GetString() == "ListChanged");
+        var before = t.B.Events.Count(e => e.Name == "ConversationChanged");
+
+        await Send(t.A, t.Chat, "Hallo");
+
+        await NextAsync(t.B, "ConversationChanged", e => e.GetProperty("reason").GetString() == "ListChanged" && t.B.Events.Count(x => x.Name == "ConversationChanged") > before);
+        await NoneAsync(t.C, "ConversationChanged", e => e.GetProperty("reason").GetString() == "ListChanged");
+    }
+
+    [Fact]
+    public async Task A_file_message_announces_that_it_has_an_attachment_without_the_file()
+    {
+        var t = await TrioAsync();
+        var form = new MultipartFormDataContent
+        {
+            { new StringContent(Guid.NewGuid().ToString()), "clientMessageId" },
+            { new StringContent("Schau mal"), "caption" },
+            { new ByteArrayContent(Samples.Png()), "file", "bild.png" },
+        };
+
+        var response = await t.B.Client.PostAsync($"/api/conversations/{t.Chat}/attachments", form);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var created = await NextAsync(t.C, "MessageCreated");
+        Assert.True(created.GetProperty("hasAttachment").GetBoolean());
+        Assert.Equal("Schau mal", created.GetProperty("body").GetString());
+        // Das Ereignis trägt weder Name noch Inhalt der Datei: Den Anhang lädt der Client über die gesicherte Schnittstelle.
+        Assert.False(created.TryGetProperty("fileName", out _));
+    }
+
+    [Fact]
+    public async Task A_plain_message_has_no_attachment_flag_set()
+    {
+        var t = await TrioAsync();
+
+        await Send(t.B, t.Chat, "Nur Text");
+
+        Assert.False((await NextAsync(t.C, "MessageCreated")).GetProperty("hasAttachment").GetBoolean());
+    }
+
+    [Fact]
+    public async Task A_reply_announces_which_message_it_answers()
+    {
+        var t = await TrioAsync();
+        var original = await (await Send(t.A, t.Chat, "Frage")).Content.ReadFromJsonAsync<MessageDto>();
+
+        var response = await t.B.Client.PostAsJsonAsync($"/api/conversations/{t.Chat}/messages",
+            new SendMessageRequest(Guid.NewGuid(), "Antwort", original!.Id));
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var created = await NextAsync(t.C, "MessageCreated", e => e.GetProperty("body").GetString() == "Antwort");
+        Assert.Equal(original.Id, Id(created, "replyToMessageId"));
+    }
+
+    [Fact]
+    public async Task A_reaction_reaches_every_member_without_telling_who_or_what()
+    {
+        var t = await TrioAsync();
+        var sent = await (await Send(t.A, t.Chat, "Text")).Content.ReadFromJsonAsync<MessageDto>();
+
+        var response = await t.B.Client.PutAsJsonAsync($"/api/conversations/{t.Chat}/messages/{sent!.Seq}/reaction", new SetReactionRequest("👍", true));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        foreach (var person in new[] { t.A, t.B, t.C })
+        {
+            var changed = await NextAsync(person, "ReactionsChanged");
+            Assert.Equal(sent.Seq, changed.GetProperty("seq").GetInt64());
+            Assert.False(changed.TryGetProperty("emoji", out _));
+            Assert.False(changed.TryGetProperty("userId", out _));
+        }
+    }
+
+    [Fact]
+    public async Task Repeating_a_reaction_sends_no_second_event()
+    {
+        var t = await GroupOfThreeWithMessageAsync();
+        await t.B.Client.PutAsJsonAsync($"/api/conversations/{t.Chat}/messages/{t.Seq}/reaction", new SetReactionRequest("👍", true));
+        await NextAsync(t.A, "ReactionsChanged");
+        var before = t.A.Events.Count(e => e.Name == "ReactionsChanged");
+
+        await t.B.Client.PutAsJsonAsync($"/api/conversations/{t.Chat}/messages/{t.Seq}/reaction", new SetReactionRequest("👍", true));
+        await t.B.Client.PutAsJsonAsync($"/api/conversations/{t.Chat}/messages/{t.Seq}/reaction", new SetReactionRequest("❤️", false));
+        await Task.Delay(700);
+
+        Assert.Equal(before, t.A.Events.Count(e => e.Name == "ReactionsChanged"));
+    }
+
+    private async Task<(Guid Chat, Person A, Person B, long Seq)> GroupOfThreeWithMessageAsync()
+    {
+        var t = await TrioAsync();
+        var sent = await (await Send(t.A, t.Chat, "Text")).Content.ReadFromJsonAsync<MessageDto>();
+        return (t.Chat, t.A, t.B, sent!.Seq);
+    }
+
+    [Fact]
+    public async Task An_edit_reaches_every_member_with_the_new_text()
+    {
+        var t = await TrioAsync();
+        var sent = await (await Send(t.B, t.Chat, "Treffen um 18 Uhr")).Content.ReadFromJsonAsync<MessageDto>();
+
+        var response = await t.B.Client.PutAsJsonAsync($"/api/conversations/{t.Chat}/messages/{sent!.Seq}", new EditMessageRequest("Treffen um 19 Uhr"));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        foreach (var person in new[] { t.A, t.B, t.C })
+        {
+            var edited = await NextAsync(person, "MessageEdited");
+            Assert.Equal(sent.Seq, edited.GetProperty("seq").GetInt64());
+            Assert.Equal("Treffen um 19 Uhr", edited.GetProperty("body").GetString());
+        }
+    }
+
+    [Fact]
+    public async Task A_refused_edit_sends_nothing()
+    {
+        var t = await TrioAsync();
+        var sent = await (await Send(t.B, t.Chat, "Original")).Content.ReadFromJsonAsync<MessageDto>();
+
+        var response = await t.C.Client.PutAsJsonAsync($"/api/conversations/{t.Chat}/messages/{sent!.Seq}", new EditMessageRequest("Fremd"));
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        await NoneAsync(t.A, "MessageEdited");
+    }
+
+    [Fact]
+    public async Task A_deletion_reaches_every_member_without_the_text()
+    {
+        var t = await TrioAsync();
+        var sent = await (await Send(t.B, t.Chat, "Geheim")).Content.ReadFromJsonAsync<MessageDto>();
+
+        var response = await t.B.Client.DeleteAsync($"/api/conversations/{t.Chat}/messages/{sent!.Seq}");
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        foreach (var person in new[] { t.A, t.B, t.C })
+        {
+            var deleted = await NextAsync(person, "MessageDeleted");
+            Assert.Equal(sent.Seq, deleted.GetProperty("seq").GetInt64());
+            Assert.False(deleted.GetProperty("byModeration").GetBoolean());
+            Assert.False(deleted.TryGetProperty("body", out _));
+        }
+    }
+
+    [Fact]
+    public async Task A_deletion_by_the_admin_is_marked_as_moderation()
+    {
+        var t = await TrioAsync();
+        var sent = await (await Send(t.B, t.Chat, "Unpassend")).Content.ReadFromJsonAsync<MessageDto>();
+
+        await t.A.Client.DeleteAsync($"/api/conversations/{t.Chat}/messages/{sent!.Seq}");
+
+        var deleted = await NextAsync(t.C, "MessageDeleted");
+        Assert.True(deleted.GetProperty("byModeration").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Someone_who_left_does_not_receive_edits_or_deletions()
+    {
+        var t = await TrioAsync();
+        var sent = await (await Send(t.B, t.Chat, "Vor dem Austritt")).Content.ReadFromJsonAsync<MessageDto>();
+        await t.C.Client.PostAsync($"/api/groups/{t.Group}/leave", null);
+
+        await t.B.Client.PutAsJsonAsync($"/api/conversations/{t.Chat}/messages/{sent!.Seq}", new EditMessageRequest("Neu"));
+        await t.B.Client.DeleteAsync($"/api/conversations/{t.Chat}/messages/{sent.Seq}");
+
+        await NextAsync(t.A, "MessageDeleted");
+        await NoneAsync(t.C, "MessageEdited");
+        await NoneAsync(t.C, "MessageDeleted");
+    }
 
     [Fact]
     public async Task A_new_message_reaches_every_member_including_the_senders_other_devices()

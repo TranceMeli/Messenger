@@ -5,6 +5,10 @@ import type {
   ConversationChangedEvent,
   ConversationSummary,
   MessageCreatedEvent,
+  MessageDeletedEvent,
+  MessageEditedEvent,
+  ReactionsChangedEvent,
+  ReplyPreview,
   StatusChangedEvent,
   TypingEvent,
 } from '@weeoo/models'
@@ -14,8 +18,10 @@ import {
   type ChatConnection,
   type ConnectionState,
 } from '@weeoo/signalr-client'
-import { firstUnread, type LocalMessage } from '@/lib/chatFormat'
+import { firstUnread, quoteText, type LocalMessage } from '@/lib/chatFormat'
+import { checkFile, kindOfFile, MAX_ATTACHMENT_BYTES, formatBytes } from '@/lib/attachments'
 import { clearDrafts } from '@/lib/drafts'
+import { clearMediaCache, forgetAttachment } from '@/lib/mediaCache'
 import { api } from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
 
@@ -93,13 +99,27 @@ export const useChatStore = defineStore('chat', () => {
 
   let connection: ChatConnection | null = null
   const timers = new Map<string, ReturnType<typeof setTimeout>>()
+  /** Laufende Uploads, damit sich einer abbrechen lässt. */
+  const uploads = new Map<string, AbortController>()
   const lastTypingSent = new Map<string, number>()
 
   const me = computed(() => auth.user?.id ?? '')
   /** Ungelesene Nachrichten für das Badge, ohne stummgeschaltete Unterhaltungen. */
   const totalUnread = computed(() =>
-    conversations.value.filter((c) => !c.isMuted).reduce((n, c) => n + c.unreadCount, 0),
+    conversations.value
+      .filter((c) => !c.isMuted && !c.isArchived)
+      .reduce((n, c) => n + c.unreadCount, 0),
   )
+
+  /** Angeheftete Chats, die früher angehefteten zuerst. */
+  const pinned = computed(() =>
+    conversations.value
+      .filter((c) => !c.isArchived && c.pinnedAt)
+      .sort((a, b) => a.pinnedAt!.localeCompare(b.pinnedAt!)),
+  )
+  /** Die Hauptliste: weder angeheftet noch archiviert, die neueste Aktivität zuerst (wie vom Server geliefert). */
+  const regular = computed(() => conversations.value.filter((c) => !c.isArchived && !c.pinnedAt))
+  const archived = computed(() => conversations.value.filter((c) => c.isArchived))
 
   function thread(id: string): Thread {
     threads[id] ??= emptyThread()
@@ -127,6 +147,9 @@ export const useChatStore = defineStore('chat', () => {
       getAccessToken: () => auth.accessToken,
       handlers: {
         onMessageCreated: onMessageCreated,
+        onMessageEdited: onMessageEdited,
+        onMessageDeleted: onMessageDeleted,
+        onReactionsChanged: onReactionsChanged,
         onStatusChanged: onStatusChanged,
         onTyping: onTyping,
         onConversationChanged: onConversationChanged,
@@ -147,7 +170,24 @@ export const useChatStore = defineStore('chat', () => {
   async function onConnected(wasReconnect: boolean) {
     // Nach jedem (Wieder-)Verbinden stimmt der Stand nur, wenn er neu geladen wird: Zwischenzeitlich kann viel passiert sein.
     await Promise.allSettled([loadList(), loadBlocked()])
-    if (wasReconnect && openId.value) await catchUp(openId.value)
+    if (wasReconnect && openId.value) {
+      await catchUp(openId.value)
+      // Bearbeitungen und Löschungen älterer Nachrichten verpasst „nach Nummer nachladen“. Die neuesten Nachrichten
+      // werden deshalb noch einmal geholt und über die vorhandenen gelegt.
+      await refreshRecent(openId.value)
+    }
+  }
+
+  /** Lädt die neuesten Nachrichten neu und aktualisiert damit geänderte oder gelöschte. */
+  async function refreshRecent(id: string) {
+    const t = threads[id]
+    if (!t?.loaded) return
+    try {
+      const page = await api.chat.messages(id, { limit: PAGE_SIZE })
+      merge(id, page.messages)
+    } catch {
+      // Der nächste Abruf holt den Stand nach.
+    }
   }
 
   // --- Liste ---------------------------------------------------------------------------------------------------
@@ -272,7 +312,7 @@ export const useChatStore = defineStore('chat', () => {
   // --- Senden --------------------------------------------------------------------------------------------------
 
   /** Zeigt die Nachricht sofort an und sendet sie. Scheitert das Senden, bleibt sie sichtbar mit „Erneut senden“. */
-  async function send(id: string, body: string) {
+  async function send(id: string, body: string, replyTo?: ReplyPreview) {
     const text = body.trim()
     if (!text) return
     const t = thread(id)
@@ -281,6 +321,8 @@ export const useChatStore = defineStore('chat', () => {
       body: text,
       createdAt: new Date().toISOString(),
       state: 'pending',
+      replyToMessageId: replyTo?.messageId,
+      replyTo,
     }
     t.pending.push(local)
     await deliver(id, local)
@@ -292,18 +334,124 @@ export const useChatStore = defineStore('chat', () => {
     local.state = 'pending'
     local.error = undefined
     // Dieselbe ID: Ist die Nachricht doch angekommen, liefert der Server die gespeicherte statt einer zweiten.
-    await deliver(id, local)
+    await (local.file ? deliverAttachment(id, local) : deliver(id, local))
   }
 
   function discard(id: string, localId: string) {
     const t = thread(id)
+    const local = t.pending.find((p) => p.id === localId)
+    if (local) releasePreview(local)
     t.pending = t.pending.filter((p) => p.id !== localId)
+  }
+
+  // --- Dateien senden ------------------------------------------------------------------------------------------
+
+  function releasePreview(local: LocalMessage) {
+    if (local.attachment?.previewUrl) URL.revokeObjectURL(local.attachment.previewUrl)
+  }
+
+  /**
+   * Sendet eine Datei mit optionalem Text. Offensichtlich Falsches (zu groß, falscher Typ) wird gar nicht erst
+   * hochgeladen, sondern erscheint sofort als Fehler an der Nachricht. Alles Übrige prüft der Server am Inhalt.
+   */
+  async function sendAttachment(id: string, file: File, caption = '', replyTo?: ReplyPreview) {
+    const t = thread(id)
+    const kind = kindOfFile(file)
+    const local: LocalMessage = {
+      id: newId(),
+      body: caption.trim(),
+      createdAt: new Date().toISOString(),
+      state: 'pending',
+      replyToMessageId: replyTo?.messageId,
+      replyTo,
+      file,
+      progress: 0,
+      attachment: {
+        name: file.name,
+        size: file.size,
+        kind,
+        previewUrl:
+          kind === 'Image' && typeof URL.createObjectURL === 'function'
+            ? URL.createObjectURL(file)
+            : undefined,
+      },
+    }
+    t.pending.push(local)
+
+    const problem = checkFile(file)
+    if (problem) {
+      const current = t.pending.find((p) => p.id === local.id)!
+      current.state = 'failed'
+      current.error = problem
+      current.retryable = false
+      return
+    }
+    await deliverAttachment(id, local)
+  }
+
+  /** Die Fehlermeldung zu einem gescheiterten Upload. Sagt, ob ein neuer Versuch helfen kann. */
+  function uploadError(e: unknown): { text: string; retryable: boolean } {
+    const problem = toApiProblem(e)
+    if (problem.status === 413)
+      return {
+        text: `Zu groß. Erlaubt sind bis zu ${formatBytes(MAX_ATTACHMENT_BYTES)}.`,
+        retryable: false,
+      }
+    if (problem.status === 400 || problem.status === 409)
+      return { text: problem.title ?? 'Die Datei wurde nicht angenommen.', retryable: false }
+    if (problem.status === 404 || problem.status === 403)
+      return { text: 'In dieser Unterhaltung kannst du nichts mehr senden.', retryable: false }
+    if (problem.status === 429)
+      return { text: 'Du sendest zu schnell. Bitte warte einen Moment.', retryable: true }
+    return { text: problem.title ?? 'Keine Verbindung.', retryable: true }
+  }
+
+  async function deliverAttachment(id: string, local: LocalMessage) {
+    const t = thread(id)
+    const controller = new AbortController()
+    uploads.set(local.id, controller)
+    local.progress = 0
+    try {
+      const saved = await api.chat.sendAttachment(id, local.id, local.file!, {
+        caption: local.body || undefined,
+        replyToMessageId: local.replyToMessageId,
+        signal: controller.signal,
+        onProgress: (percent) => {
+          const current = t.pending.find((p) => p.id === local.id)
+          if (current) current.progress = percent
+        },
+      })
+      merge(id, [saved])
+      discard(id, local.id)
+      touchSummaryWithOwn(id, saved)
+    } catch (e) {
+      const current = t.pending.find((p) => p.id === local.id)
+      if (!current) return
+      if (controller.signal.aborted) {
+        // Der Nutzer hat abgebrochen: Die Nachricht verschwindet ohne Fehlermeldung.
+        discard(id, local.id)
+        return
+      }
+      const { text, retryable } = uploadError(e)
+      current.state = 'failed'
+      current.error = text
+      current.retryable = retryable
+    } finally {
+      uploads.delete(local.id)
+    }
+  }
+
+  /** Bricht einen laufenden Upload ab. */
+  function cancelUpload(id: string, localId: string) {
+    const controller = uploads.get(localId)
+    if (controller) controller.abort()
+    else discard(id, localId)
   }
 
   async function deliver(id: string, local: LocalMessage) {
     const t = thread(id)
     try {
-      const saved = await api.chat.send(id, local.id, local.body)
+      const saved = await api.chat.send(id, local.id, local.body, local.replyToMessageId)
       merge(id, [saved])
       t.pending = t.pending.filter((p) => p.id !== local.id)
       touchSummaryWithOwn(id, saved)
@@ -313,6 +461,130 @@ export const useChatStore = defineStore('chat', () => {
         current.state = 'failed'
         current.error = errorText(e, 'Die Nachricht konnte nicht gesendet werden.')
       }
+    }
+  }
+
+  // --- Bearbeiten und Löschen ----------------------------------------------------------------------------------
+
+  /** Ändert den Text. Fehler (zu alt, nicht erlaubt) gehen an den Aufrufer, der sie anzeigt. */
+  async function editMessage(id: string, seq: number, body: string) {
+    const saved = await api.chat.editMessage(id, seq, body.trim())
+    merge(id, [saved])
+    syncLastMessage(id, saved)
+  }
+
+  /** Löscht für alle. Die Anzeige wechselt erst, wenn der Server zugestimmt hat. */
+  async function deleteMessage(id: string, seq: number) {
+    await api.chat.deleteMessage(id, seq)
+    const own = thread(id).messages.find((m) => m.seq === seq)
+    applyDeleted(id, seq, own ? !own.isMine : false)
+  }
+
+  // --- Reaktionen ----------------------------------------------------------------------------------------------
+
+  /**
+   * Setzt oder entfernt meine Reaktion. Die Anzeige wechselt sofort und kehrt zurück, wenn der Server ablehnt. Mit der
+   * Antwort des Servers stimmen die Zähler wieder, auch wenn jemand gleichzeitig reagiert hat.
+   */
+  async function toggleReaction(id: string, seq: number, emoji: string) {
+    const message = threads[id]?.messages.find((m) => m.seq === seq)
+    if (!message || message.isDeleted) return
+    const before = message.reactions ?? []
+    const mine = before.some((r) => r.emoji === emoji && r.mine)
+    message.reactions = applyReaction(before, emoji, !mine)
+    try {
+      message.reactions = await api.chat.setReaction(id, seq, emoji, !mine)
+    } catch (e) {
+      message.reactions = before
+      throw e
+    }
+  }
+
+  /** Dieselbe Rechnung wie auf dem Server, nur für die sofortige Anzeige. Die feste Reihenfolge übernimmt die Antwort. */
+  function applyReaction(
+    reactions: NonNullable<ChatMessageDto['reactions']>,
+    emoji: string,
+    active: boolean,
+  ) {
+    const next = reactions.map((r) => ({ ...r }))
+    const found = next.find((r) => r.emoji === emoji)
+    if (active) {
+      if (found) {
+        found.count += 1
+        found.mine = true
+      } else {
+        next.push({ emoji, count: 1, mine: true })
+      }
+    } else if (found) {
+      found.count -= 1
+      found.mine = false
+    }
+    return next.filter((r) => r.count > 0)
+  }
+
+  function onReactionsChanged(e: ReactionsChangedEvent) {
+    if (!threads[e.conversationId]?.loaded) return
+    // Zähler und „von mir“ sind für jeden anders. Darum lädt der Client die eine Nachricht neu, statt sie zu rechnen.
+    debounce(
+      `reactions-${e.conversationId}-${e.seq}`,
+      200,
+      () => void refreshMessage(e.conversationId, e.seq),
+    )
+  }
+
+  /** Lädt genau eine Nachricht neu und legt sie über die vorhandene. */
+  async function refreshMessage(id: string, seq: number) {
+    try {
+      const page = await api.chat.messages(id, { afterSeq: seq - 1, limit: 1 })
+      merge(
+        id,
+        page.messages.filter((m) => m.seq === seq),
+      )
+    } catch {
+      // Beim nächsten Laden stimmt es wieder.
+    }
+  }
+
+  /** Hält die Vorschau in der Chat-Liste passend, wenn die letzte Nachricht geändert wurde. */
+  function syncLastMessage(id: string, m: ChatMessageDto) {
+    const last = summary(id)?.lastMessage
+    if (!last || last.seq !== m.seq) return
+    last.body = m.body
+    last.isDeleted = m.isDeleted ?? false
+    last.deletedByModeration = m.deletedByModeration ?? false
+  }
+
+  /** Die Antworten im geladenen Verlauf, die diese Nachricht zitieren. */
+  function repliesTo(conversationId: string, messageId: string) {
+    return (threads[conversationId]?.messages ?? []).filter(
+      (m) => m.replyTo?.messageId === messageId,
+    )
+  }
+
+  function applyDeleted(id: string, seq: number, byModeration: boolean) {
+    const t = threads[id]
+    const message = t?.messages.find((m) => m.seq === seq)
+    // Zitate verlieren den Text sofort. Sonst stünde gelöschter Text in Antworten, bis jemand neu lädt.
+    if (message?.attachment) {
+      forgetAttachment(id, seq)
+      message.attachment = null
+    }
+    if (message)
+      for (const reply of repliesTo(id, message.id)) {
+        reply.replyTo!.isDeleted = true
+        reply.replyTo!.text = ''
+      }
+    if (message) {
+      message.body = ''
+      message.isDeleted = true
+      message.deletedByModeration = byModeration
+      message.reactions = []
+    }
+    const last = summary(id)?.lastMessage
+    if (last?.seq === seq) {
+      last.body = ''
+      last.isDeleted = true
+      last.deletedByModeration = byModeration
     }
   }
 
@@ -328,6 +600,7 @@ export const useChatStore = defineStore('chat', () => {
       senderBlockedByMe: false,
       createdAt: m.createdAt,
       status: m.status,
+      attachmentKind: m.attachment?.kind ?? null,
     }
     c.activityAt = m.createdAt
     c.lastReadSeq = Math.max(c.lastReadSeq, m.seq)
@@ -351,7 +624,7 @@ export const useChatStore = defineStore('chat', () => {
     if (t?.loaded) {
       if (e.seq <= t.lastSeq) {
         // Schon bekannt, etwa durch die Antwort auf das eigene Senden.
-      } else if (mine || e.seq !== t.lastSeq + 1) {
+      } else if (mine || e.seq !== t.lastSeq + 1 || e.replyToMessageId || e.hasAttachment) {
         // Eigene Nachrichten anderer Geräte und Lücken holt der Verlauf selbst: Nur er kennt Status und Zuordnung.
         await catchUp(e.conversationId)
       } else {
@@ -366,6 +639,10 @@ export const useChatStore = defineStore('chat', () => {
     }
 
     const blocked = blockedIds.value.has(e.senderId)
+    // Die Art der Datei steht nicht im Ereignis. Ist der Verlauf geöffnet, hat das Nachladen sie schon geholt, sonst
+    // lädt die Liste kurz danach neu und korrigiert die Vorschau.
+    const knownKind = t?.messages.find((m) => m.seq === e.seq)?.attachment?.kind ?? null
+    if (e.hasAttachment && !knownKind) debounce('list', LIST_DEBOUNCE_MS, () => void loadList())
     c.lastMessage = {
       seq: e.seq,
       body: e.body,
@@ -375,8 +652,12 @@ export const useChatStore = defineStore('chat', () => {
       senderBlockedByMe: blocked,
       createdAt: e.createdAt,
       status: mine ? 'Sent' : null,
+      attachmentKind: e.hasAttachment ? (knownKind ?? 'File') : null,
     }
     c.activityAt = e.createdAt
+    // Wie auf dem Server: Eine neue Nachricht holt einen Chat aus dem Archiv, wenn er nicht stumm ist und der Absender nicht
+    // blockiert ist. Wer selbst schreibt, bekommt ihn ebenfalls zurück. Das Ereignis „ListChanged“ bestätigt es.
+    if (c.isArchived && (mine || (!c.isMuted && !blocked))) c.isArchived = false
     const watching = openId.value === e.conversationId && visible.value && atBottom.value
     if (!mine && !blocked && !watching) c.unreadCount += 1
     sortList()
@@ -386,6 +667,23 @@ export const useChatStore = defineStore('chat', () => {
       void connection?.delivered(e.conversationId, e.seq)
       if (watching) markRead(e.conversationId)
     }
+  }
+
+  function onMessageEdited(e: MessageEditedEvent) {
+    const message = threads[e.conversationId]?.messages.find((m) => m.seq === e.seq)
+    if (message && !message.isDeleted) {
+      message.body = e.body
+      message.editedAt = e.editedAt
+    }
+    // Zitate der Nachricht in Antworten zeigen den neuen Text, nicht den überholten.
+    for (const reply of repliesTo(e.conversationId, e.messageId))
+      if (!reply.replyTo!.senderBlockedByMe) reply.replyTo!.text = quoteText(e.body)
+    const last = summary(e.conversationId)?.lastMessage
+    if (last?.seq === e.seq && !last.isDeleted) last.body = e.body
+  }
+
+  function onMessageDeleted(e: MessageDeletedEvent) {
+    applyDeleted(e.conversationId, e.seq, e.byModeration)
   }
 
   function asMessage(e: MessageCreatedEvent): ChatMessageDto {
@@ -494,6 +792,86 @@ export const useChatStore = defineStore('chat', () => {
     void connection?.typing(id)
   }
 
+  // --- Rückmeldung zu Aktionen in der Chat-Liste ------------------------------------------------------------
+  // Sie liegt im Store und nicht an der Zeile: Archiviert man einen Chat, verschwindet seine Zeile sofort aus der Liste,
+  // und eine Meldung, die die Zeile erst nach der Antwort des Servers senden wollte, käme nie an.
+  const listNotice = ref<{ id: number; message: string; undo?: () => void } | null>(null)
+  const listActionError = ref<string | null>(null)
+  let noticeCounter = 0
+
+  function announce(message: string, undo?: () => void) {
+    listActionError.value = null
+    listNotice.value = { id: ++noticeCounter, message, undo }
+  }
+
+  function reportListError(message: string) {
+    listNotice.value = null
+    listActionError.value = message
+  }
+
+  function dismissListNotice() {
+    listNotice.value = null
+  }
+
+  /** Die Höchstzahl angehefteter Chats. Muss zu `ConversationMember.MaxPinned` der API passen, der Server entscheidet. */
+  const MAX_PINNED = 3
+
+  /**
+   * Legt in das Archiv oder holt zurück. Die Anzeige wechselt sofort und kehrt zurück, wenn der Server ablehnt.
+   * Archivieren löst eine Anheftung, wie auf dem Server.
+   */
+  async function setArchived(id: string, archived: boolean) {
+    const c = summary(id)
+    if (!c) return
+    const before = { isArchived: c.isArchived ?? false, pinnedAt: c.pinnedAt ?? null }
+    c.isArchived = archived
+    if (archived) c.pinnedAt = null
+    try {
+      await api.chat.archive(id, archived)
+    } catch (e) {
+      c.isArchived = before.isArchived
+      c.pinnedAt = before.pinnedAt
+      throw e
+    }
+  }
+
+  /** Heftet an oder löst. Ein angehefteter Chat kommt aus dem Archiv zurück. */
+  async function setPinned(id: string, pinned: boolean) {
+    const c = summary(id)
+    if (!c) return
+    const before = { isArchived: c.isArchived ?? false, pinnedAt: c.pinnedAt ?? null }
+    if (pinned) {
+      c.pinnedAt = before.pinnedAt ?? new Date().toISOString().replace('Z', '')
+      c.isArchived = false
+    } else {
+      c.pinnedAt = null
+    }
+    try {
+      await api.chat.pin(id, pinned)
+    } catch (e) {
+      c.isArchived = before.isArchived
+      c.pinnedAt = before.pinnedAt
+      throw e
+    }
+  }
+
+  /** Markiert eine Unterhaltung als gelesen, ohne sie zu öffnen (Menü der Chat-Liste). */
+  async function markConversationRead(id: string) {
+    const c = summary(id)
+    const seq = c?.lastMessage?.seq
+    if (!c || !seq || c.unreadCount === 0) return
+    const before = { unread: c.unreadCount, read: c.lastReadSeq }
+    c.unreadCount = 0
+    c.lastReadSeq = Math.max(c.lastReadSeq, seq)
+    try {
+      await api.chat.read(id, seq)
+    } catch (e) {
+      c.unreadCount = before.unread
+      c.lastReadSeq = before.read
+      throw e
+    }
+  }
+
   async function setMuted(id: string, muted: boolean) {
     const c = summary(id)
     if (!c) return
@@ -517,12 +895,17 @@ export const useChatStore = defineStore('chat', () => {
     lastTypingSent.clear()
     for (const key of Object.keys(threads)) delete threads[key]
     conversations.value = []
+    listNotice.value = null
+    listActionError.value = null
     listLoaded.value = false
     listError.value = null
     openId.value = null
     lostAccessTo.value = null
     blockedIds.value = new Set()
     clearDrafts()
+    clearMediaCache()
+    for (const controller of uploads.values()) controller.abort()
+    uploads.clear()
     void disconnect()
   }
 
@@ -538,6 +921,18 @@ export const useChatStore = defineStore('chat', () => {
     lostAccessTo,
     blockedIds,
     totalUnread,
+    pinned,
+    regular,
+    archived,
+    MAX_PINNED,
+    listNotice,
+    listActionError,
+    announce,
+    reportListError,
+    dismissListNotice,
+    setArchived,
+    setPinned,
+    markConversationRead,
     connect,
     disconnect,
     startDirect,
@@ -552,6 +947,11 @@ export const useChatStore = defineStore('chat', () => {
     send,
     retry,
     discard,
+    editMessage,
+    deleteMessage,
+    toggleReaction,
+    sendAttachment,
+    cancelUpload,
     setVisible,
     markRead,
     typing,

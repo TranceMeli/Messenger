@@ -1,9 +1,45 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, ref } from 'vue'
+import { REACTION_EMOJIS, reactionName } from '@/lib/reactions'
 import ChatIcon from './ChatIcon.vue'
 
-const props = defineProps<{ text: string; senderName: string }>()
-const emit = defineEmits<{ report: [] }>()
+const props = withDefaults(
+  defineProps<{
+    text: string
+    senderName: string
+    /** Eigene Nachricht: Bearbeiten und Löschen statt Melden. */
+    own?: boolean
+    /** Wie viele Minuten das Bearbeiten noch offen ist. 0 blendet den Eintrag aus. */
+    editMinutes?: number
+    /** Eigene Nachricht oder als Moderator die einer niedrigeren Rolle: für alle löschen. */
+    canDelete?: boolean
+    /** Antworten und Reagieren. Nur, wo man schreiben darf. */
+    canInteract?: boolean
+    /** Meine Reaktionen auf diese Nachricht, damit die Leiste sie als gesetzt zeigt. */
+    myReactions?: string[]
+    /** Es gibt Reaktionen: „Wer hat reagiert?“ wird angeboten. */
+    hasReactions?: boolean
+  }>(),
+  {
+    own: false,
+    editMinutes: 0,
+    canDelete: false,
+    canInteract: false,
+    myReactions: () => [],
+    hasReactions: false,
+  },
+)
+const emit = defineEmits<{
+  report: []
+  edit: []
+  delete: []
+  reply: []
+  react: [emoji: string]
+  reactions: []
+}>()
+
+// Reaktionen gehören zum Menü: Alle Einträge, auch die Leiste, lassen sich mit den Pfeiltasten erreichen.
+const ITEM = '[role="menuitem"], [role="menuitemcheckbox"]'
 
 const open = ref(false)
 const copied = ref(false)
@@ -27,7 +63,7 @@ async function toggle() {
   open.value = true
   document.addEventListener('pointerdown', onOutside, true)
   await nextTick()
-  menu.value?.querySelector<HTMLElement>('[role="menuitem"]')?.focus()
+  menu.value?.querySelector<HTMLElement>(ITEM)?.focus()
 }
 
 function onKeydown(event: KeyboardEvent) {
@@ -39,7 +75,7 @@ function onKeydown(event: KeyboardEvent) {
   // Pfeiltasten wandern durch die Einträge, wie bei einem Menü üblich.
   if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
     event.preventDefault()
-    const items = Array.from(menu.value?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])
+    const items = Array.from(menu.value?.querySelectorAll<HTMLElement>(ITEM) ?? [])
     const index = items.indexOf(document.activeElement as HTMLElement)
     const next = event.key === 'ArrowDown' ? index + 1 : index - 1
     items[(next + items.length) % items.length]?.focus()
@@ -61,6 +97,31 @@ async function copy() {
 function report() {
   close(false)
   emit('report')
+}
+
+function edit() {
+  close(false)
+  emit('edit')
+}
+
+function reply() {
+  close(false)
+  emit('reply')
+}
+
+function react(emoji: string) {
+  close(false)
+  emit('react', emoji)
+}
+
+function showReactions() {
+  close(false)
+  emit('reactions')
+}
+
+function remove() {
+  close(false)
+  emit('delete')
 }
 
 onBeforeUnmount(() => {
@@ -96,8 +157,56 @@ onBeforeUnmount(() => {
       ref="menu"
       role="menu"
       aria-label="Nachrichtenmenü"
-      class="absolute top-full right-0 z-20 mt-1 w-56 rounded-lg border border-line bg-elevated p-1.5 shadow-lg"
+      class="absolute top-full z-20 mt-1 w-60 rounded-lg border border-line bg-elevated p-1.5 shadow-lg"
+      :class="own ? 'left-0' : 'right-0'"
     >
+      <!-- Reaktionsleiste: feste Auswahl, „gesetzt“ mit Rand und Haken, nicht nur mit Farbe. -->
+      <div
+        v-if="canInteract"
+        class="mb-1 flex justify-between gap-1 px-1 pt-1"
+        role="group"
+        aria-label="Reagieren"
+        data-testid="reaction-bar"
+      >
+        <button
+          v-for="emoji in REACTION_EMOJIS"
+          :key="emoji"
+          type="button"
+          role="menuitemcheckbox"
+          class="grid size-11 place-items-center rounded-full text-2xl hover:bg-surface-2 focus-visible:bg-surface-2"
+          :class="
+            myReactions.includes(emoji) ? 'border-2 border-select-border bg-primary-soft' : ''
+          "
+          :aria-checked="myReactions.includes(emoji)"
+          :aria-label="reactionName(emoji)"
+          :data-testid="`react-${emoji}`"
+          @click="react(emoji)"
+        >
+          <span aria-hidden="true">{{ emoji }}</span>
+        </button>
+      </div>
+      <button
+        v-if="canInteract"
+        type="button"
+        role="menuitem"
+        class="flex min-h-11 w-full items-center gap-2.5 rounded-md px-3 text-left text-sm font-medium hover:bg-surface-2 focus-visible:bg-surface-2"
+        data-testid="menu-reply"
+        @click="reply"
+      >
+        <ChatIcon name="reply" :size="18" />
+        Antworten
+      </button>
+      <button
+        v-if="hasReactions"
+        type="button"
+        role="menuitem"
+        class="flex min-h-11 w-full items-center gap-2.5 rounded-md px-3 text-left text-sm font-medium hover:bg-surface-2 focus-visible:bg-surface-2"
+        data-testid="menu-reactions"
+        @click="showReactions"
+      >
+        <ChatIcon name="smile" :size="18" />
+        Wer hat reagiert?
+      </button>
       <button
         type="button"
         role="menuitem"
@@ -105,9 +214,23 @@ onBeforeUnmount(() => {
         data-testid="menu-copy"
         @click="copy"
       >
+        <ChatIcon name="copy" :size="18" />
         Kopieren
       </button>
       <button
+        v-if="own && editMinutes > 0"
+        type="button"
+        role="menuitem"
+        class="flex min-h-11 w-full items-center gap-2.5 rounded-md px-3 text-left text-sm font-medium hover:bg-surface-2 focus-visible:bg-surface-2"
+        data-testid="menu-edit"
+        @click="edit"
+      >
+        <ChatIcon name="edit" :size="18" />
+        Bearbeiten
+        <span class="ml-auto text-xs font-normal text-fg-2">noch {{ editMinutes }} Min.</span>
+      </button>
+      <button
+        v-if="!own"
         type="button"
         role="menuitem"
         class="flex min-h-11 w-full items-center gap-2.5 rounded-md px-3 text-left text-sm font-medium text-danger-fg hover:bg-surface-2 focus-visible:bg-surface-2"
@@ -116,6 +239,18 @@ onBeforeUnmount(() => {
       >
         <ChatIcon name="alert" :size="18" />
         Nachricht melden
+      </button>
+      <button
+        v-if="canDelete"
+        type="button"
+        role="menuitem"
+        class="flex min-h-11 w-full items-center gap-2.5 rounded-md px-3 text-left text-sm font-medium text-danger-fg hover:bg-surface-2 focus-visible:bg-surface-2"
+        data-testid="menu-delete"
+        @click="remove"
+      >
+        <ChatIcon name="trash" :size="18" />
+        Für alle löschen
+        <span v-if="!own" class="ml-auto text-xs font-normal text-fg-2">Moderation</span>
       </button>
     </div>
   </div>

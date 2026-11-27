@@ -259,6 +259,55 @@ export interface ChatMessageDto {
   status: MessageStatus | null
   readCount: number | null
   recipientCount: number | null
+  /** Wann der Absender den Text zuletzt geändert hat. */
+  editedAt?: string | null
+  /** Für alle gelöscht. `body` ist dann leer, die Oberfläche zeigt einen Platzhalter. */
+  isDeleted?: boolean
+  /** Von der Moderation gelöscht statt vom Absender. */
+  deletedByModeration?: boolean
+  /** Das Zitat, wenn diese Nachricht eine Antwort ist. */
+  replyTo?: ReplyPreview | null
+  /** Zähler je Emoji in fester Reihenfolge. */
+  reactions?: Reaction[]
+  /** Die Datei dieser Nachricht. Höchstens eine. Laden lässt sie sich nur mit Anmeldung (siehe `api.chat.attachment`). */
+  attachment?: Attachment | null
+}
+
+export interface Attachment {
+  fileName: string
+  contentType: string
+  /** „Image“ wird mit Vorschau angezeigt, „File“ zum Herunterladen angeboten. */
+  kind: 'Image' | 'File'
+  sizeBytes: number
+  width: number | null
+  height: number | null
+  hasThumbnail: boolean
+}
+
+/**
+ * Zitat einer Antwort. Bei `unavailable` (Original liegt vor dem Beitritt) und bei blockierten Absendern fehlt der Text,
+ * damit ein Zitat nichts verrät, was man nicht sehen darf.
+ */
+export interface ReplyPreview {
+  messageId: string
+  seq: number
+  senderId: string
+  senderName: string
+  text: string
+  isDeleted: boolean
+  unavailable: boolean
+  senderBlockedByMe: boolean
+}
+
+export interface Reaction {
+  emoji: string
+  count: number
+  mine: boolean
+}
+
+export interface ReactionDetail {
+  emoji: string
+  people: { userId: string; displayName: string }[]
 }
 
 export interface MessagePage {
@@ -276,6 +325,10 @@ export interface LastMessage {
   senderBlockedByMe: boolean
   createdAt: string
   status: MessageStatus | null
+  isDeleted?: boolean
+  deletedByModeration?: boolean
+  /** „Image“ oder „File“, wenn die letzte Nachricht eine Datei hat. */
+  attachmentKind?: 'Image' | 'File' | null
 }
 
 export interface ConversationSummary {
@@ -295,6 +348,12 @@ export interface ConversationSummary {
   lastReadSeq: number
   /** Nur privat: Name einer gemeinsamen Gruppe („Ihr kennt euch aus …“). */
   sharedGroupName: string | null
+  /** Moderator oder Admin im Gruppenchat: darf Nachrichten niedrigerer Rollen löschen. Der Server prüft zusätzlich. */
+  canDeleteForOthers?: boolean
+  /** Im Archiv des Nutzers. Gilt nur für ihn. */
+  isArchived?: boolean
+  /** Angeheftet seit (UTC). Angeheftete stehen oben, die früher angehefteten zuerst. */
+  pinnedAt?: string | null
 }
 
 export interface ConversationList {
@@ -324,6 +383,31 @@ export interface MessageCreatedEvent {
   senderName: string
   body: string
   createdAt: string
+  /** Gesetzt bei Antworten. Das Zitat kommt über REST, weil es von Blockaden und Beitritt abhängt. */
+  replyToMessageId?: string | null
+  /** Die Nachricht hat eine Datei. Sie kommt, wie das Zitat, über REST. */
+  hasAttachment?: boolean
+}
+
+export interface ReactionsChangedEvent {
+  conversationId: string
+  messageId: string
+  seq: number
+}
+
+export interface MessageEditedEvent {
+  conversationId: string
+  messageId: string
+  seq: number
+  body: string
+  editedAt: string
+}
+
+export interface MessageDeletedEvent {
+  conversationId: string
+  messageId: string
+  seq: number
+  byModeration: boolean
 }
 
 export interface StatusChangedEvent {

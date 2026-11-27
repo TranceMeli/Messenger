@@ -29,7 +29,7 @@ Umfang laut Prompt: Private Unterhaltungen, Gruppenchats, Nachrichten, Nachricht
 | Schutz vor Missbrauch | Nachrichtenlänge höchstens 4000 Zeichen, leere Nachrichten abgelehnt, Rate Limit pro Nutzer (Standard 30 pro Minute, konfigurierbar). Text wird nicht als HTML gerendert. |
 | Meldungen zu Nachrichten | Eine Meldung kann eine Nachricht nennen. Der Text wird zum Meldezeitpunkt als Kopie gespeichert, damit späteres Bearbeiten oder Löschen (Phase 6) keine Beweise vernichtet. Moderatoren sehen den Auszug. |
 | Inaktivität von Gruppen | Wird jetzt möglich, weil Nachrichten ein Signal liefern. `LastActivityAt` wird bei jeder Nachricht gesetzt. Nach `Groups:InactiveAfterDays` (Standard 30) markiert ein Hintergrundjob die Gruppe als `Inactive`, die nächste Nachricht macht sie wieder `Active`. Die Markierung ist nur eine Anzeige („ruhig“). Das Matching füllt Inaktive Gruppen weiterhin auf. |
-| Schreibende Moderation | Moderatoren können Nachrichten in Phase 5 noch nicht löschen. Das kommt mit Bearbeiten und Löschen in Phase 6. Bis dahin bleibt es bei Verwarnen und Entfernen. |
+| Schreibende Moderation | Moderatoren können Nachrichten in Phase 5 noch nicht löschen. Das kommt mit Bearbeiten und Löschen in Phase 6 (umgesetzt, siehe [ADR-007](ADR-007-phase-6-chat-funktionen.md)). |
 
 ## Datenmodell
 

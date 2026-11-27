@@ -151,10 +151,105 @@ Regeln:
 
 - **Wohin die Meldung geht.** Gruppennachrichten an die Moderation der Gruppe. Private Nachrichten an die Moderation einer gemeinsamen aktiven Gruppe, bei mehreren der alphabetisch ersten (stabil und nachvollziehbar). Teilen die beiden keine Gruppe mehr, gibt es keine zuständige Moderation (409 mit dem Hinweis, die Person zu blockieren).
 - **Private Nachrichten sind eine bewusste Weitergabe.** Der Dialog nennt vorher die Gruppe, deren Moderatoren die Nachricht sehen, und sagt, dass nur diese Nachricht geteilt wird, nicht der ganze Chat. In der Moderationsansicht steht „Aus einer privaten Unterhaltung. Die meldende Person hat nur diese Nachricht geteilt.“ Das ist ein Abwägen zwischen Schutz vor Belästigung in privaten Chats und Privatsphäre. Ein App-weites Team, das solche Fälle übernähme, gehört nicht zu dieser Phase.
-- **Kopie des Textes.** `UserReports` speichert `MessageId`, `MessageText`, `MessageSentAt` und `MessageSource` zum Meldezeitpunkt. Spätere Änderungen (Phase 6: Bearbeiten und Löschen) ändern die Beweislage nicht.
+- **Kopie des Textes.** `UserReports` speichert `MessageId`, `MessageText`, `MessageSentAt` und `MessageSource` zum Meldezeitpunkt. Spätere Bearbeitungen und Löschungen ändern die Beweislage nicht. Eine bereits gelöschte Nachricht lässt sich nicht mehr melden (409), eine bearbeitete wird mit ihrem aktuellen Text gemeldet.
 - **Nur Sichtbares, nur Fremdes.** Eigene Nachrichten, Nachrichten vor dem Beitritt und unbekannte Nachrichten lassen sich nicht melden (Letztere beiden sehen für die meldende Person gleich aus: 404). Die gemeldete Person muss noch aktives Mitglied der zuständigen Gruppe sein.
 - **Dieselben Regeln wie bei Personen.** Eine offene Meldung pro Melder, gemeldeter Person und Gruppe, auch für eine andere Nachricht derselben Person. Begrenzung pro Nutzer (`RateLimiting:Report…`). Die gemeldete Person erfährt weder Melder noch Text, Entscheidungen laufen wie in Schritt 6.
 - **Oberfläche.** Neben fremden Nachrichten gibt es ein Menü (beim Hover oder Fokus sichtbar, auf Touch-Geräten immer) mit „Kopieren“ und „Nachricht melden“. Es ist per Tastatur bedienbar (Pfeiltasten, Esc gibt den Fokus zurück). In der Moderationsansicht erscheint der Auszug mit Zeit und Quelle.
+
+## Bearbeiten und Löschen
+
+Phase 6, Schritt 1 ([ADR-007](../decisions/ADR-007-phase-6-chat-funktionen.md)).
+
+- `PUT /api/conversations/{id}/messages/{seq}` mit `{ body }` ändert den Text einer eigenen Nachricht. Antwort 200 mit der Nachricht, 400 (leer oder zu lang), 403 (fremde Nachricht, auch für Moderatoren), 404, 409 (gelöscht oder Fenster geschlossen).
+- `DELETE /api/conversations/{id}/messages/{seq}` löscht für alle. Antwort 204 (auch beim Wiederholen), 403, 404.
+- **Bearbeitungsfenster.** 15 Minuten ab dem Senden (`Messaging:EditWindowMinutes`). Dieselbe Eingabe ohne Textänderung bekommt keinen Vermerk. Das Frontend blendet „Bearbeiten“ rechtzeitig aus (`EDIT_WINDOW_MINUTES`, muss zur Konfiguration passen), der Server entscheidet.
+- **Löschen ist nicht begrenzt.** Der Absender darf jederzeit löschen, auch in einem schreibgeschützten privaten Chat (Lesezugriff genügt). Bearbeiten verlangt dagegen Schreibzugriff.
+- **Der Text wird wirklich entfernt.** `Body` wird leer gesetzt, `DeletedAt` und `DeletedById` bleiben. Die Nummer bleibt, damit der Verlauf keine Lücke bekommt. Gemeldete Nachrichten behalten ihre Kopie in `UserReports`.
+- **Moderation.** `DeleteMessages` für Moderatoren und Admins, nur im Gruppenchat und nur gegenüber niedrigeren Rollen. Nachrichten von Personen, die die Gruppe verlassen haben, kann die Moderation weiter löschen. `DeletedById` ist das Protokoll. Die Oberfläche sagt offen „von der Moderation gelöscht“.
+- **Echtzeit.** `MessageEdited` (mit neuem Text) und `MessageDeleted` (ohne Text, mit `byModeration`) gehen an dieselbe Zielgruppe wie neue Nachrichten, nach dem Speichern. Wer den Zugriff verloren hat, bekommt sie nicht.
+- **Verpasste Änderungen.** Das Nachladen nach Nummer (`afterSeq`) findet Änderungen an älteren Nachrichten nicht. Nach einem Wiederverbinden holt der Client darum die neuesten 50 Nachrichten noch einmal. Ältere Änderungen sieht er erst beim nächsten Laden. Die cursorbasierte Synchronisierung (Phase 9) löst das grundsätzlich.
+- **Anzeige.** Platzhalter „Du hast diese Nachricht gelöscht“, „Diese Nachricht wurde gelöscht“ oder „… von der Moderation gelöscht“, Vermerk „bearbeitet“, Vorschau in der Chat-Liste ohne Text. Bearbeiten läuft im Eingabefeld mit Leiste „Nachricht bearbeiten“ (Enter speichert, Esc bricht ab), ein unfertiger Entwurf bleibt erhalten. Löschen fragt vorher nach.
+
+## Antworten und Reaktionen
+
+Phase 6, Schritt 2 ([ADR-007](../decisions/ADR-007-phase-6-chat-funktionen.md)).
+
+**Antworten**
+
+- `POST …/messages` nimmt optional `replyToMessageId`. Das Original muss in derselben Unterhaltung liegen und für den Absender sichtbar sein (sonst 404), und es darf nicht gelöscht sein (409).
+- Die Nachricht liefert `replyTo`, ein Zitat mit Absender, Nummer und auf 140 Zeichen gekürztem, einzeiligem Text. Das Zitat verrät nie, was der Betrachter nicht sehen darf: Liegt das Original vor seinem Beitritt, steht dort nur `unavailable` ohne Namen und Text. Bei einem Absender, den der Betrachter blockiert hat, bleibt der Text leer, bei einem gelöschten Original ebenfalls (`isDeleted`).
+- Das Ereignis `MessageCreated` trägt nur `replyToMessageId`. Weil das Zitat vom Betrachter abhängt, lädt der Client eine Antwort per REST nach, statt sie aus dem Ereignis zu bauen.
+- Wird das Original bearbeitet oder gelöscht, aktualisiert der Client die Zitate im geladenen Verlauf sofort (neuer Text beziehungsweise Platzhalter).
+- Ein Tipp auf das Zitat springt zum Original, lädt dafür bis zu zehn Seiten älteren Verlauf nach und hebt die Nachricht kurz hervor. Findet er sie nicht, sagt eine Meldung es.
+
+**Reaktionen**
+
+- Feste Auswahl: 👍 ❤️ 😂 😮 🙏 🎉 (`Reactions.Allowed`, im Frontend `REACTION_EMOJIS`). Eine Person kann jedes Emoji einmal pro Nachricht setzen, mehrere verschiedene sind möglich. Tabelle `MessageReactions` mit dem Schlüssel (Nachricht, Person, Emoji).
+- `PUT …/messages/{seq}/reaction` mit `{ emoji, active }` setzt oder entfernt. Wiederholen ist wirkungslos. Antwort 200 mit den Zählern der Nachricht, 400 (Emoji nicht in der Auswahl), 403 (schreibgeschützter privater Chat), 404, 409 (Nachricht gelöscht). Reagieren verlangt Schreibzugriff, wie das Senden.
+- `GET …/messages/{seq}/reactions` liefert „Wer hat reagiert?“ je Emoji mit Namen. Lesezugriff genügt.
+- **Blockierte zählen nicht.** Reaktionen von Personen, die der Betrachter blockiert hat, fehlen in Zählern und Listen. Für alle anderen zählen sie weiter. Dasselbe Prinzip wie bei blockierten Nachrichten.
+- **Gelöschte Nachrichten verlieren ihre Reaktionen**, und auf sie lässt sich nicht mehr reagieren.
+- **Ereignis `ReactionsChanged`** (Unterhaltung, Nachricht, Nummer) geht an die Zielgruppe der Unterhaltung, nur wenn sich wirklich etwas geändert hat. Es nennt weder Person noch Emoji, denn Zähler und „von mir“ sind für jeden anders. Der Client lädt die eine Nachricht neu (gebündelt, 200 ms).
+- **Anzeige.** Die Leiste mit den sechs Emojis steht oben im Nachrichtenmenü (per Tastatur erreichbar, „gesetzt“ mit Rand und `aria-checked`). Unter der Nachricht stehen Chips mit Zähler. Ein Tipp setzt oder entfernt die eigene Reaktion, sofort sichtbar und bei einer Ablehnung zurückgenommen. Screenreader hören Namen („Daumen hoch, 2, von dir“) statt Emoji-Zeichen. Im schreibgeschützten Chat sind Chips nur Anzeige, Leiste und „Antworten“ entfallen.
+
+## Anhänge (Medien)
+
+Phase 6, Schritt 3 ([ADR-007](../decisions/ADR-007-phase-6-chat-funktionen.md)).
+
+**Schnittstellen**
+
+- `POST /api/conversations/{id}/attachments` (Formular: `file`, `clientMessageId`, optional `caption`, `replyToMessageId`) sendet eine Nachricht mit einer Datei. 201 beim Speichern, 200 bei einer Wiederholung derselben `clientMessageId` (dann wird nichts ein zweites Mal gespeichert). 400 (Typ nicht erlaubt, zu groß, leer, beschädigt), 403 (schreibgeschützt), 404, 409, 413 (Anfrage über der Obergrenze), 429. Begrenzt wie das Senden (`messages`).
+- `GET /api/conversations/{id}/messages/{seq}/attachment[?thumbnail=true]` liefert die Datei oder die Vorschau. Nur für Mitglieder mit Lesezugriff und nur ab ihrem Beitritt, sonst 404, ebenso für gelöschte Nachrichten.
+- Eine Nachricht hat höchstens einen Anhang. Der Text ist die Beschriftung und darf fehlen. `MessageDto.attachment` nennt Dateiname, Typ, Art (`Image` oder `File`), Größe, bei Bildern Breite und Höhe.
+
+**Prüfung (Server)**
+
+- **Typ aus dem Inhalt, nie aus Endung oder Angabe des Absenders.** Erlaubt: JPEG, PNG, GIF, WebP, PDF, Textdateien (nur `.txt`, `.csv`) und Office-Dokumente (`.docx`, `.xlsx`, `.pptx`, geprüft an den Teilen des ZIP-Archivs). Alles andere ist verboten, auch SVG, HTML, Skripte und beliebige Archive. Ein Programm mit der Endung „.jpg“ bleibt ein Programm und wird abgelehnt.
+- **Größe** höchstens 10 MB (`Media:MaxBytes`), gelesen mit Zähler statt blind. **Bildpunkte** höchstens 40 Mio. (`Media:MaxPixels`), geprüft am Dateikopf, bevor das Bild entpackt wird (Schutz vor Dekompressionsbomben).
+- **Dateiname** bereinigt: ohne Pfad und Sonderzeichen, mit der Endung des erkannten Typs, höchstens 120 Zeichen. Der Speicherschlüssel enthält nichts vom Absender (`yyyy/MM/<32 Hex>`).
+- **Bilder** werden neu kodiert. Dabei fallen Metadaten weg (Aufnahmeort, Gerät, Zeitpunkt), die Drehung aus den Metadaten wird angewendet. Animierte GIFs bleiben unverändert. Zu jedem Bild entsteht eine WebP-Vorschau (längste Seite 480 px, `Media:ThumbnailPixels`).
+
+**Speicher**
+
+- `IMediaStorage` (Speichern, Lesen, Löschen). Heute `FileSystemMediaStorage` im Ordner `Media:RootPath` (in Docker `/data/media` im Volume). Schlüssel werden streng gegen ein Muster geprüft, damit keiner aus dem Ordner hinausführt. Geschrieben wird erst in eine Nebendatei und dann umbenannt. Ein Wechsel zu S3 ist ein Austausch der Implementierung.
+- Nachricht und Anhang entstehen gemeinsam. Scheitert das Speichern, werden die Dateien wieder gelöscht. **Löschen der Nachricht entfernt Dateien und Zeile** (nach dem erfolgreichen Speichern der Löschung).
+
+**Auslieferung**
+
+- Kein Link, den man weitergeben könnte: Die App lädt Dateien mit Anmeldung und zeigt sie über eine Adresse im Speicher (`lib/mediaCache.ts`, die jüngsten 60 bleiben im Speicher, beim Abmelden und beim Löschen wird freigegeben). Das war die Entscheidung gegen kurzlebige signierte Links.
+- Jede Antwort trägt `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; sandbox` und `Cache-Control: private`. Bilder werden inline gezeigt, alles andere als Download (`Content-Disposition: attachment`). Text kommt als `text/plain`, nie als HTML.
+
+**Oberfläche**
+
+- Büroklammer im Eingabefeld mit „Foto wählen“ und „Datei wählen“ sowie den Grenzen als Hinweis. Eingefügte Bilder (Strg+V) werden wie gewählte behandelt. Der bisher getippte Text wird zur Beschriftung.
+- Offensichtlich Falsches (zu groß, Endung nicht erlaubt) wird schon im Browser abgewiesen, ohne Upload. Es ist nur Komfort, der Server prüft den Inhalt immer selbst.
+- Der Upload erscheint sofort als Nachricht mit Vorschau, Fortschrittsbalken (`role="progressbar"`) und „Abbrechen“. Bei einem Verbindungsfehler bleibt die Datei im Speicher und „Erneut senden“ sendet sie mit derselben ID. Wo eine Wiederholung nichts ändert (zu groß, Typ), bietet der Chat „Andere Datei wählen“.
+- Bilder zeigen eine Vorschau mit reserviertem Platz (kein Springen beim Laden), ein Tipp öffnet die Vollbild-Ansicht mit dem Original, Name, Absender und Beschriftung (Esc schließt, Fokus bleibt im Dialog und kehrt zurück). Dokumente erscheinen als Zeile mit Name, Größe und Typ und einem Knopf zum Herunterladen.
+- Chat-Liste und Zitate nennen Dateien ohne Text als „Foto“ beziehungsweise nach dem Dateinamen.
+
+**Grenzen**
+
+- Die Moderation sieht bei einer gemeldeten Nachricht mit Datei den Text und den Dateinamen (`[Anhang: Name]`), nicht die Datei. Löscht der Absender die Nachricht, ist die Datei weg.
+- Kein Virenscan. Die Prüfung verhindert, dass etwas als Bild oder Dokument durchgeht, was keins ist, aber ein präpariertes PDF oder Office-Dokument bleibt eines. Dokumente werden deshalb heruntergeladen und nie im Browser ausgeführt. Ein Scanner gehört in den Betrieb (ADR-007).
+- Ende-zu-Ende-Verschlüsselung (Phase 10) macht die serverseitige Bildverarbeitung unmöglich. Dann muss sie auf den Client wandern.
+
+## Archiv, Anheften und Emoji
+
+Phase 6, Schritt 4 ([ADR-007](../decisions/ADR-007-phase-6-chat-funktionen.md)).
+
+**Archiv und Anheften sind persönlich.** Sie stehen an der eigenen Zeile in `ConversationMembers` (`IsArchived`, `PinnedAt`). Was ich archiviere oder anhefte, ändert die Liste der anderen nicht.
+
+- `PUT /api/conversations/{id}/archive` mit `{ archived }` und `PUT …/pin` mit `{ pinned }`. Antwort 204, 404 (kein Zugriff, auch Ausgetretene), 409 (zu viele Anheftungen). Wiederholen ist wirkungslos. Lesezugriff genügt, auch schreibgeschützte Chats lassen sich archivieren und anheften.
+- **Höchstens drei Anheftungen** (`ConversationMember.MaxPinned`). Gezählt werden nur Chats, die der Nutzer noch sieht: Eine angeheftete Gruppe, die er verlassen hat, belegt keinen Platz. Die ältere Anheftung steht oben.
+- **Archivieren löst eine Anheftung, Anheften holt aus dem Archiv.** Beides zugleich wäre widersprüchlich.
+- **Neue Nachrichten holen einen Chat aus dem Archiv zurück**, serverseitig beim Speichern (Text und Datei): für den Absender selbst und für alle, die den Chat nicht stummgeschaltet haben und den Absender nicht blockiert haben. Stumme Chats bleiben im Archiv, das ist ihr Zweck. Der Client nimmt das vorweg, damit nichts flackert.
+- **Badge.** Archivierte und stumme Chats zählen nicht für `TotalUnread` und den Zähler im Reiter.
+- **Echtzeit.** `ConversationChanged` mit dem Grund `ListChanged` geht an die betroffenen Nutzer, also an die anderen Geräte der Person, die archiviert oder angeheftet hat, und an alle, deren Chat zurückgekehrt ist. Die Clients laden dann die Liste neu.
+- **Chat-Liste.** Oben „Angeheftet“, darunter „Alle Chats“ (die Überschrift erscheint nur, wenn etwas angeheftet ist, sonst nur für Screenreader). Unten ein Eintrag „Archiviert n“ öffnet die Archivansicht mit dem Hinweis „Archivierte Chats kommen zurück, sobald eine neue Nachricht eintrifft. Stummgeschaltete bleiben im Archiv.“ Filter gelten für Angeheftete mit, der Archiv-Eintrag erscheint nur ohne Filter.
+- **Menü.** Rechtsklick oder der Knopf rechts in der Zeile (bei Hover und Fokus) öffnen: Anheften, Stummschalten, Archivieren, „Als gelesen markieren“ (nur mit Ungelesenem). Dasselbe Menü sitzt im Kopf des geöffneten Chats, das ist der Weg auf Touch-Geräten (ein Knopf in der Zeile würde dort Zeit und Zähler verdecken). Bei drei Anheftungen ist „Anheften“ ausgegraut und sagt warum. Der Server prüft die Grenze immer.
+- **Rückmeldung.** Archivieren zeigt „Chat archiviert“ mit „Rückgängig“, alles andere eine kurze Meldung (`role="status"`). Die Meldung liegt im Store, nicht an der Zeile, weil die Zeile beim Archivieren sofort aus der Liste verschwindet.
+
+**Emoji-Knopf.** Neben der Büroklammer öffnet er eine Auswahl mit vier Kategorien und rund 70 Zeichen, jedes mit deutschem Namen. Ein Tipp fügt das Zeichen am Cursor ein (eine Auswahl wird ersetzt), die Auswahl bleibt für weitere offen, Esc schließt und gibt den Fokus ans Textfeld zurück. Pfeiltasten bewegen sich im Raster. Bewusst ohne Zusatzpaket und ohne Suche. Alles andere geht über die Emoji-Tastatur des Systems.
 
 ## Ruhige Gruppen
 

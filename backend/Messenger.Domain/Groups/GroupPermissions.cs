@@ -20,6 +20,7 @@ public static class GroupPermissions
         GroupPermission.ViewReports,
         GroupPermission.ResolveReports,
         GroupPermission.RemoveMembers,
+        GroupPermission.DeleteMessages,
     ];
 
     private static readonly GroupPermission[] AdminRights =

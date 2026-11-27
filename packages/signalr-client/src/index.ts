@@ -7,6 +7,9 @@ import {
 import type {
   ConversationChangedEvent,
   MessageCreatedEvent,
+  MessageDeletedEvent,
+  MessageEditedEvent,
+  ReactionsChangedEvent,
   StatusChangedEvent,
   TypingEvent,
 } from '@weeoo/models'
@@ -16,6 +19,9 @@ export type ConnectionState = 'disconnected' | 'connecting' | 'connected' | 'rec
 /** Was der Chat vom Server erfährt. Die Ereignisse sind neutral, persönliche Angaben leitet der Client selbst ab. */
 export interface ChatHandlers {
   onMessageCreated(event: MessageCreatedEvent): void
+  onMessageEdited(event: MessageEditedEvent): void
+  onMessageDeleted(event: MessageDeletedEvent): void
+  onReactionsChanged(event: ReactionsChangedEvent): void
   onStatusChanged(event: StatusChangedEvent): void
   onTyping(event: TypingEvent): void
   onConversationChanged(event: ConversationChangedEvent): void
@@ -71,6 +77,9 @@ export function createChatConnection(options: ChatConnectionOptions): ChatConnec
   }
 
   connection.on('MessageCreated', (e: MessageCreatedEvent) => handlers.onMessageCreated(e))
+  connection.on('MessageEdited', (e: MessageEditedEvent) => handlers.onMessageEdited(e))
+  connection.on('MessageDeleted', (e: MessageDeletedEvent) => handlers.onMessageDeleted(e))
+  connection.on('ReactionsChanged', (e: ReactionsChangedEvent) => handlers.onReactionsChanged(e))
   connection.on('StatusChanged', (e: StatusChangedEvent) => handlers.onStatusChanged(e))
   connection.on('Typing', (e: TypingEvent) => handlers.onTyping(e))
   connection.on('ConversationChanged', (e: ConversationChangedEvent) =>

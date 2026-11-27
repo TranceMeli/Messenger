@@ -200,12 +200,16 @@ describe('MessageBubble menu', () => {
     expect(wrapper.emitted('report')).toEqual([[7]])
   })
 
-  it('does not offer to report own messages', () => {
+  it('does not offer to report own messages', async () => {
     const wrapper = mount(MessageBubble, {
       props: { ...props, message: message({ isMine: true, status: 'Sent' }) },
+      attachTo: document.body,
     })
 
-    expect(wrapper.find('[data-testid="message-menu"]').exists()).toBe(false)
+    // Eigene Nachrichten haben ein Menü (Bearbeiten, Löschen), aber ohne „Nachricht melden“.
+    await wrapper.get('[data-testid="message-menu"]').trigger('click')
+    expect(wrapper.find('[data-testid="menu-report"]').exists()).toBe(false)
+    wrapper.unmount()
   })
 
   it('does not offer the menu while a blocked message is collapsed', () => {

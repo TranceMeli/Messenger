@@ -10,11 +10,24 @@ const props = defineProps<{
   group: boolean
   hasMoreOlder: boolean
   loadingOlder: boolean
+  canDeleteForOthers?: boolean
+  /** Antworten und Reagieren sind möglich (nicht schreibgeschützt). */
+  canInteract?: boolean
+  meId?: string
 }>()
 const emit = defineEmits<{
   loadOlder: []
   receipts: [seq: number]
   report: [seq: number]
+  edit: [seq: number]
+  delete: [seq: number]
+  reply: [seq: number]
+  react: [seq: number, emoji: string]
+  reactions: [seq: number]
+  jump: [seq: number]
+  openImage: [seq: number]
+  cancelUpload: [id: string]
+  replaceFile: [id: string]
   retry: [id: string]
   discard: [id: string]
   atBottom: [value: boolean]
@@ -97,7 +110,21 @@ onMounted(() => {
   if (props.items.length > 0) scrollToBottom()
 })
 
-defineExpose({ scrollToBottom })
+/**
+ * Springt zu einer Nachricht und hebt sie kurz hervor. Gibt zurück, ob sie im Verlauf steht. Die Bewegung entfällt, wenn
+ * das System weniger Animation wünscht.
+ */
+function scrollToMessage(seq: number): boolean {
+  const target = scroller.value?.querySelector<HTMLElement>(`[data-testid="message-${seq}"]`)
+  if (!target) return false
+  const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  target.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' })
+  target.classList.add('ring-2', 'ring-focus', 'rounded-lg')
+  setTimeout(() => target.classList.remove('ring-2', 'ring-focus', 'rounded-lg'), 1600)
+  return true
+}
+
+defineExpose({ scrollToBottom, scrollToMessage })
 </script>
 
 <template>
@@ -141,15 +168,27 @@ defineExpose({ scrollToBottom })
           :show-name="item.showName"
           :show-avatar="item.showAvatar"
           :group="group"
+          :can-delete-for-others="canDeleteForOthers"
+          :can-interact="canInteract"
+          :me-id="meId"
           :class="item.showName || item.message.isMine ? 'mt-0.5' : ''"
           @receipts="emit('receipts', $event)"
           @report="emit('report', $event)"
+          @edit="emit('edit', $event)"
+          @delete="emit('delete', $event)"
+          @reply="emit('reply', $event)"
+          @react="(seq, emoji) => emit('react', seq, emoji)"
+          @reactions="emit('reactions', $event)"
+          @jump="emit('jump', $event)"
+          @open-image="emit('openImage', $event)"
         />
 
         <LocalBubble
           v-else
           :message="item.message"
           @retry="emit('retry', item.message.id)"
+          @cancel="emit('cancelUpload', item.message.id)"
+          @replace="emit('replaceFile', item.message.id)"
           @discard="emit('discard', item.message.id)"
         />
       </template>

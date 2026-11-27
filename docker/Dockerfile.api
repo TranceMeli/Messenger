@@ -12,6 +12,7 @@ COPY --from=build /app/publish .
 ENV ASPNETCORE_URLS=http://+:8080 \
     ConnectionStrings__Default="Data Source=/data/weeoo.db" \
     Database__MigrateOnStartup=true \
+    Media__RootPath=/data/media \
     Https__RedirectEnabled=false
 EXPOSE 8080
 ENTRYPOINT ["dotnet", "Messenger.Api.dll"]

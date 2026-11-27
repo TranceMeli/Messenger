@@ -7,8 +7,23 @@ namespace Messenger.Application.Messaging;
 // „von mir“ oder „blockiert“ leitet der Client selbst ab. Maßgeblich bleibt immer die REST-Schnittstelle. -------------
 
 /// <summary>Neue Nachricht. Geht an alle, die die Unterhaltung gerade lesen dürfen, auch an die anderen Geräte des Absenders.</summary>
+/// <param name="ReplyToMessageId">Gesetzt bei Antworten. Das Zitat ist personenbezogen (Blockaden, Beitritt) und kommt über REST.</param>
 public sealed record MessageCreatedEvent(
-    Guid ConversationId, Guid MessageId, long Seq, Guid SenderId, string SenderName, string Body, DateTime CreatedAt);
+    Guid ConversationId, Guid MessageId, long Seq, Guid SenderId, string SenderName, string Body, DateTime CreatedAt,
+    Guid? ReplyToMessageId = null,
+    bool HasAttachment = false);
+
+/// <summary>
+/// Die Reaktionen einer Nachricht haben sich geändert. Das Ereignis nennt weder Person noch Emoji: Zähler und „von mir“
+/// sind für jeden anders (Blockaden), die Clients laden die Nachricht über REST neu.
+/// </summary>
+public sealed record ReactionsChangedEvent(Guid ConversationId, Guid MessageId, long Seq);
+
+/// <summary>Der Absender hat den Text geändert. Geht an dieselbe Zielgruppe wie die neue Nachricht.</summary>
+public sealed record MessageEditedEvent(Guid ConversationId, Guid MessageId, long Seq, string Body, DateTime EditedAt);
+
+/// <summary>Eine Nachricht wurde für alle gelöscht. Der Text wird nie mitgesendet, die Clients zeigen den Platzhalter.</summary>
+public sealed record MessageDeletedEvent(Guid ConversationId, Guid MessageId, long Seq, bool ByModeration);
 
 /// <summary>
 /// Ein Empfänger hat weitergelesen oder Nachrichten erhalten. Geht nur an die Absender der betroffenen Nachrichten,
@@ -21,7 +36,8 @@ public sealed record TypingEvent(Guid ConversationId, Guid UserId, string Displa
 /// <param name="Reason">
 /// „Joined“ (du bist einer Gruppe beigetreten), „Revoked“ (du hast keinen Zugriff mehr: Austritt oder Entfernung),
 /// „MembersChanged“ (die Mitglieder deiner Gruppe haben sich geändert), „WritingChanged“ (eine private Unterhaltung ist
-/// jetzt anders beschreibbar). Der Client lädt dann die Chat-Liste neu.
+/// jetzt anders beschreibbar), „ListChanged“ (Archiv oder Anheftung haben sich geändert, etwa durch ein anderes Gerät oder
+/// weil eine neue Nachricht einen Chat aus dem Archiv geholt hat). Der Client lädt dann die Chat-Liste neu.
 /// </param>
 public sealed record ConversationChangedEvent(Guid? ConversationId, Guid? GroupId, string Reason);
 
@@ -45,6 +61,15 @@ public interface IRealtimeSender
 public interface IChatEvents
 {
     Task MessageCreatedAsync(Guid conversationId, Message message, CancellationToken ct);
+
+    Task MessageEditedAsync(Guid conversationId, Message message, CancellationToken ct);
+
+    Task MessageDeletedAsync(Guid conversationId, Message message, CancellationToken ct);
+
+    Task ReactionsChangedAsync(Guid conversationId, Message message, CancellationToken ct);
+
+    /// <summary>Archiv oder Anheftung haben sich für diese Nutzer geändert. Ihre Geräte laden die Chat-Liste neu.</summary>
+    Task ListChangedAsync(IReadOnlyCollection<Guid> userIds, Guid conversationId, CancellationToken ct);
 
     Task PointersChangedAsync(Guid readerId, Guid conversationId, PointerChange change, CancellationToken ct);
 

@@ -49,9 +49,51 @@ public sealed class ChatEvents(
         var name = await db.UserProfiles.AsNoTracking().Where(p => p.UserId == message.SenderId)
             .Select(p => p.DisplayName).FirstOrDefaultAsync(ct) ?? "Mitglied";
         var audience = await AudienceAsync(conversation, ct);
+        var hasAttachment = await db.MessageAttachments.AsNoTracking().AnyAsync(a => a.MessageId == message.Id, ct);
         await sender.SendAsync(audience, "MessageCreated",
-            new MessageCreatedEvent(conversationId, message.Id, message.Seq, message.SenderId, name, message.Body, message.CreatedAt), ct);
+            new MessageCreatedEvent(conversationId, message.Id, message.Seq, message.SenderId, name, message.Body, message.CreatedAt,
+                message.ReplyToMessageId, hasAttachment), ct);
     }
+
+    public async Task MessageEditedAsync(Guid conversationId, Message message, CancellationToken ct)
+    {
+        if (await FindAsync(conversationId, ct) is not { } conversation || message.EditedAt is not { } editedAt)
+        {
+            return;
+        }
+
+        var audience = await AudienceAsync(conversation, ct);
+        await sender.SendAsync(audience, "MessageEdited",
+            new MessageEditedEvent(conversationId, message.Id, message.Seq, message.Body, editedAt), ct);
+    }
+
+    public async Task MessageDeletedAsync(Guid conversationId, Message message, CancellationToken ct)
+    {
+        if (await FindAsync(conversationId, ct) is not { } conversation)
+        {
+            return;
+        }
+
+        var audience = await AudienceAsync(conversation, ct);
+        await sender.SendAsync(audience, "MessageDeleted",
+            new MessageDeletedEvent(conversationId, message.Id, message.Seq, message.DeletedByModeration), ct);
+    }
+
+    public async Task ReactionsChangedAsync(Guid conversationId, Message message, CancellationToken ct)
+    {
+        if (await FindAsync(conversationId, ct) is not { } conversation)
+        {
+            return;
+        }
+
+        var audience = await AudienceAsync(conversation, ct);
+        await sender.SendAsync(audience, "ReactionsChanged", new ReactionsChangedEvent(conversationId, message.Id, message.Seq), ct);
+    }
+
+    public Task ListChangedAsync(IReadOnlyCollection<Guid> userIds, Guid conversationId, CancellationToken ct) =>
+        userIds.Count == 0
+            ? Task.CompletedTask
+            : sender.SendAsync(userIds, "ConversationChanged", new ConversationChangedEvent(conversationId, null, "ListChanged"), ct);
 
     // --- Status ------------------------------------------------------------------------------------------------
 

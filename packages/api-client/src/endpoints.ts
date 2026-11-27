@@ -17,6 +17,8 @@ import type {
   MatchingStatus,
   MessagePage,
   MessageReceipts,
+  Reaction,
+  ReactionDetail,
   ModerationDecision,
   ModerationNotice,
   ModerationReport,
@@ -86,14 +88,76 @@ export function createApi(http: AxiosInstance) {
       messages: (id: string, params: { before?: number; afterSeq?: number; limit?: number } = {}) =>
         http.get<MessagePage>(`/api/conversations/${id}/messages`, { params }).then((r) => r.data),
       /** Wiederholt der Client dieselbe `clientMessageId`, kommt die gespeicherte Nachricht zurück. */
-      send: (id: string, clientMessageId: string, body: string) =>
+      send: (id: string, clientMessageId: string, body: string, replyToMessageId?: string) =>
         http
-          .post<ChatMessageDto>(`/api/conversations/${id}/messages`, { clientMessageId, body })
+          .post<ChatMessageDto>(`/api/conversations/${id}/messages`, {
+            clientMessageId,
+            body,
+            replyToMessageId: replyToMessageId ?? null,
+          })
+          .then((r) => r.data),
+      /**
+       * Sendet eine Nachricht mit einer Datei. `onProgress` meldet den Fortschritt in Prozent, mit `signal` lässt sich
+       * der Upload abbrechen.
+       */
+      sendAttachment: (
+        id: string,
+        clientMessageId: string,
+        file: File,
+        options: {
+          caption?: string
+          replyToMessageId?: string
+          signal?: AbortSignal
+          onProgress?: (percent: number) => void
+        } = {},
+      ) => {
+        const form = new FormData()
+        form.append('clientMessageId', clientMessageId)
+        if (options.caption) form.append('caption', options.caption)
+        if (options.replyToMessageId) form.append('replyToMessageId', options.replyToMessageId)
+        form.append('file', file, file.name)
+        return http
+          .post<ChatMessageDto>(`/api/conversations/${id}/attachments`, form, {
+            // Ohne feste Angabe setzt der Browser den Inhaltstyp samt Trenner selbst.
+            headers: { 'Content-Type': undefined },
+            signal: options.signal,
+            onUploadProgress: (e) => {
+              if (e.total)
+                options.onProgress?.(Math.min(100, Math.round((e.loaded / e.total) * 100)))
+            },
+          })
+          .then((r) => r.data)
+      },
+      /** Die Datei einer Nachricht oder ihre Vorschau, mit Anmeldung geladen. */
+      attachment: (id: string, seq: number, thumbnail = false) =>
+        http
+          .get<Blob>(`/api/conversations/${id}/messages/${seq}/attachment`, {
+            params: thumbnail ? { thumbnail: true } : undefined,
+            responseType: 'blob',
+          })
+          .then((r) => r.data),
+      /** Setzt oder entfernt eine Reaktion (feste Auswahl). Antwort: die Zähler der Nachricht. */
+      setReaction: (id: string, seq: number, emoji: string, active: boolean) =>
+        http
+          .put<Reaction[]>(`/api/conversations/${id}/messages/${seq}/reaction`, { emoji, active })
+          .then((r) => r.data),
+      /** Wer wie reagiert hat. */
+      reactions: (id: string, seq: number) =>
+        http
+          .get<ReactionDetail[]>(`/api/conversations/${id}/messages/${seq}/reactions`)
           .then((r) => r.data),
       reportMessage: (id: string, seq: number, reason: ReportReason, details: string | null) =>
         http
           .post(`/api/conversations/${id}/messages/${seq}/report`, { reason, details })
           .then(() => undefined),
+      /** Ändert den Text einer eigenen Nachricht (nur im Bearbeitungsfenster). */
+      editMessage: (id: string, seq: number, body: string) =>
+        http
+          .put<ChatMessageDto>(`/api/conversations/${id}/messages/${seq}`, { body })
+          .then((r) => r.data),
+      /** Löscht eine Nachricht für alle. Wiederholen ist wirkungslos. */
+      deleteMessage: (id: string, seq: number) =>
+        http.delete(`/api/conversations/${id}/messages/${seq}`).then(() => undefined),
       read: (id: string, upToSeq: number) =>
         http.post(`/api/conversations/${id}/read`, { upToSeq }).then(() => undefined),
       delivered: (id: string, upToSeq: number) =>
@@ -104,6 +168,12 @@ export function createApi(http: AxiosInstance) {
           .then((r) => r.data),
       mute: (id: string, muted: boolean) =>
         http.put(`/api/conversations/${id}/mute`, { muted }).then(() => undefined),
+      /** Legt die Unterhaltung ins Archiv oder holt sie zurück. Gilt nur für den Nutzer. */
+      archive: (id: string, archived: boolean) =>
+        http.put(`/api/conversations/${id}/archive`, { archived }).then(() => undefined),
+      /** Heftet oben an oder löst. Höchstens drei, sonst 409. */
+      pin: (id: string, pinned: boolean) =>
+        http.put(`/api/conversations/${id}/pin`, { pinned }).then(() => undefined),
     },
     blocks: {
       list: () => http.get<BlockedUser[]>('/api/blocks').then((r) => r.data),

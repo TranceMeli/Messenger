@@ -29,4 +29,7 @@ public enum GroupPermission
 
     /// <summary>Moderatoren ernennen oder ihnen die Rolle entziehen.</summary>
     ManageRoles = 8,
+
+    /// <summary>Nachrichten anderer im Gruppenchat für alle löschen. Gilt nur gegenüber niedrigeren Rollen (siehe <c>CanActOn</c>).</summary>
+    DeleteMessages = 9,
 }

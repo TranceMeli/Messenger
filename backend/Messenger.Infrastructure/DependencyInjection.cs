@@ -2,6 +2,8 @@ using Messenger.Application.Auth;
 using Messenger.Application.Catalog;
 using Messenger.Application.Groups;
 using Messenger.Application.Matching;
+using Messenger.Application.Media;
+using Messenger.Infrastructure.Media;
 using Messenger.Application.Messaging;
 using Messenger.Infrastructure.Messaging;
 using Messenger.Application.Profiles;
@@ -91,9 +93,18 @@ public static class DependencyInjection
         services.AddScoped<IConversationAuthorizer, ConversationAuthorizer>();
         services.AddScoped<IConversationProvisioner, ConversationProvisioner>();
         services.AddScoped<IMessageService, MessageService>();
+        services.AddOptions<MediaOptions>().Bind(configuration.GetSection(MediaOptions.SectionName))
+            .Validate(o => o.MaxBytes is >= 1024 and <= 100L * 1024 * 1024, "Media:MaxBytes muss zwischen 1 KB und 100 MB liegen.")
+            .Validate(o => o.ThumbnailPixels is >= 32 and <= 4096, "Media:ThumbnailPixels muss zwischen 32 und 4096 liegen.")
+            .ValidateOnStart();
+        services.AddSingleton<IMediaStorage, FileSystemMediaStorage>();
+        services.AddSingleton<IMediaProcessor, MediaProcessor>();
         services.AddScoped<IChatService, ChatService>();
         services.AddScoped<IChatEvents, ChatEvents>();
 
+        services.AddOptions<MessagingOptions>().Bind(configuration.GetSection(MessagingOptions.SectionName))
+            .Validate(o => o.EditWindowMinutes >= 1, "Messaging:EditWindowMinutes muss mindestens 1 sein.")
+            .ValidateOnStart();
         services.AddOptions<GroupActivityOptions>().Bind(configuration.GetSection(GroupActivityOptions.SectionName))
             .Validate(o => o.InactiveAfterDays >= 1, "Groups:InactiveAfterDays muss mindestens 1 sein.")
             .Validate(o => o.CheckIntervalSeconds >= 1, "Groups:CheckIntervalSeconds muss mindestens 1 sein.")

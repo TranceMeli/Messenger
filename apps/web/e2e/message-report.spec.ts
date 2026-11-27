@@ -52,7 +52,8 @@ test('Nachrichten melden: Menü, Auszug, Doppelmeldung, private Nachricht, Moder
     await message.hover()
     await c.page.getByTestId('message-menu').click()
     await shot(c.page, 'melden-01-menue')
-    await expect(c.page.getByRole('menuitem')).toHaveCount(2)
+    // Antworten, Kopieren und Melden. Die Reaktionsleiste sind „menuitemcheckbox“, keine einfachen Einträge.
+    await expect(c.page.getByRole('menuitem')).toHaveText([/Antworten/, /Kopieren/, /Nachricht melden/])
     await c.page.getByTestId('menu-report').click()
     const dialog = c.page.getByRole('dialog')
     await expect(dialog).toContainText('Nachricht von bea melden')
@@ -75,10 +76,13 @@ test('Nachrichten melden: Menü, Auszug, Doppelmeldung, private Nachricht, Moder
     await expect(c.page.getByRole('dialog')).toContainText('bereits gemeldet')
     await c.page.getByTestId('report-cancel').click()
 
-    // 4. Bea sieht an ihren eigenen Nachrichten kein Menü und nichts von der Meldung.
+    // 4. Bea kann ihre eigene Nachricht nicht melden (das Menü bietet nur Bearbeiten und Löschen) und sieht nichts von der Meldung.
     await b.page.goto(`/chat/${chatId}`)
     await expect(b.page.getByTestId('message-list').getByText('unfreundliche')).toBeVisible()
-    await expect(b.page.getByTestId('message-menu')).toHaveCount(0)
+    await b.page.getByTestId('message-menu').click()
+    await expect(b.page.getByTestId('menu-delete')).toBeVisible()
+    await expect(b.page.getByTestId('menu-report')).toHaveCount(0)
+    await b.page.keyboard.press('Escape')
     await expect(b.page.locator('body')).not.toContainText('gemeldet')
 
     // 5. Anna als Admin sieht die Meldung samt kopiertem Text und Quelle.

@@ -23,6 +23,7 @@ public class GroupPermissionsTests
         Assert.Contains(GroupPermission.ViewReports, rights);
         Assert.Contains(GroupPermission.ResolveReports, rights);
         Assert.Contains(GroupPermission.RemoveMembers, rights);
+        Assert.Contains(GroupPermission.DeleteMessages, rights);
         Assert.DoesNotContain(GroupPermission.EditGroupInfo, rights);
         Assert.DoesNotContain(GroupPermission.ManageRoles, rights);
     }
@@ -56,6 +57,9 @@ public class GroupPermissionsTests
     [InlineData(GroupRole.Member, GroupPermission.EditGroupInfo, false)]
     [InlineData(GroupRole.Moderator, GroupPermission.ViewReports, true)]
     [InlineData(GroupRole.Moderator, GroupPermission.RemoveMembers, true)]
+    [InlineData(GroupRole.Member, GroupPermission.DeleteMessages, false)]
+    [InlineData(GroupRole.Moderator, GroupPermission.DeleteMessages, true)]
+    [InlineData(GroupRole.Admin, GroupPermission.DeleteMessages, true)]
     [InlineData(GroupRole.Moderator, GroupPermission.ManageRoles, false)]
     [InlineData(GroupRole.Admin, GroupPermission.ManageRoles, true)]
     [InlineData(GroupRole.Admin, GroupPermission.EditGroupInfo, true)]

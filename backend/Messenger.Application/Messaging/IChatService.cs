@@ -3,7 +3,7 @@ using Messenger.Application.Common;
 
 namespace Messenger.Application.Messaging;
 
-/// <param name="Body">Der Text der letzten Nachricht. Die Oberfläche kürzt ihn für die Vorschau.</param>
+/// <param name="Body">Der Text der letzten Nachricht. Die Oberfläche kürzt ihn für die Vorschau. Bei gelöschten leer.</param>
 /// <param name="Status">Nur bei eigenen Nachrichten (siehe <see cref="MessageDto.Status"/>).</param>
 public sealed record LastMessageDto(
     long Seq,
@@ -13,7 +13,10 @@ public sealed record LastMessageDto(
     bool IsMine,
     bool SenderBlockedByMe,
     DateTime CreatedAt,
-    string? Status);
+    string? Status,
+    bool IsDeleted = false,
+    bool DeletedByModeration = false,
+    string? AttachmentKind = null);
 
 /// <param name="Type">„Group“ oder „Direct“.</param>
 /// <param name="Title">Gruppenname oder Name der anderen Person.</param>
@@ -23,6 +26,9 @@ public sealed record LastMessageDto(
 /// <param name="IsQuiet">Die Gruppe ist länger ruhig (Status <c>Inactive</c>).</param>
 /// <param name="LastReadSeq">Bis wohin der Nutzer gelesen hat. Damit setzt die Oberfläche den „Neue Nachrichten“-Trenner.</param>
 /// <param name="SharedGroupName">Nur privat: Name einer gemeinsamen aktiven Gruppe („Ihr kennt euch aus …“), sonst leer.</param>
+/// <param name="CanDeleteForOthers">Der Nutzer darf in diesem Gruppenchat Nachrichten anderer löschen (Moderator, Admin). Das Recht gilt nur gegenüber niedrigeren Rollen, die Prüfung bleibt auf dem Server.</param>
+/// <param name="IsArchived">Im Archiv des Nutzers. Archivierte stehen nicht in der Hauptliste und zählen nicht fürs Badge.</param>
+/// <param name="PinnedAt">Angeheftet seit. Angeheftete stehen oben (höchstens drei).</param>
 /// <param name="ActivityAt">Zeitpunkt der letzten Nachricht, sonst Beitritt bzw. Anlage. Danach wird sortiert.</param>
 public sealed record ConversationSummaryDto(
     Guid Id,
@@ -38,7 +44,10 @@ public sealed record ConversationSummaryDto(
     bool IsQuiet,
     DateTime ActivityAt,
     long LastReadSeq = 0,
-    string? SharedGroupName = null);
+    string? SharedGroupName = null,
+    bool CanDeleteForOthers = false,
+    bool IsArchived = false,
+    DateTime? PinnedAt = null);
 
 /// <param name="TotalUnread">Ungelesene Nachrichten in allen Unterhaltungen, ohne stummgeschaltete (für das Badge).</param>
 public sealed record ConversationListDto(IReadOnlyList<ConversationSummaryDto> Conversations, int TotalUnread);
@@ -55,6 +64,8 @@ public sealed record MarkSeqRequest(long UpToSeq);
 
 public sealed record StartDirectRequest(Guid UserId);
 public sealed record SetConversationMutedRequest(bool Muted);
+public sealed record SetConversationArchivedRequest(bool Archived);
+public sealed record SetConversationPinnedRequest(bool Pinned);
 
 public sealed class MarkSeqRequestValidator : AbstractValidator<MarkSeqRequest>
 {
@@ -90,4 +101,16 @@ public interface IChatService
 
     /// <summary>Schaltet die Unterhaltung stumm oder laut. Bei Gruppenchats ist das die Stummschaltung der Gruppe.</summary>
     Task<Result> SetMutedAsync(Guid userId, Guid conversationId, bool muted, CancellationToken ct);
+
+    /// <summary>
+    /// Legt die Unterhaltung ins Archiv oder holt sie zurück. Gilt nur für diesen Nutzer. Archivieren löst eine Anheftung.
+    /// Wiederholen ist wirkungslos.
+    /// </summary>
+    Task<Result> SetArchivedAsync(Guid userId, Guid conversationId, bool archived, CancellationToken ct);
+
+    /// <summary>
+    /// Heftet die Unterhaltung oben an oder löst sie. Höchstens drei zugleich (409). Eine archivierte Unterhaltung kommt
+    /// dabei aus dem Archiv zurück. Wiederholen ist wirkungslos.
+    /// </summary>
+    Task<Result> SetPinnedAsync(Guid userId, Guid conversationId, bool pinned, CancellationToken ct);
 }

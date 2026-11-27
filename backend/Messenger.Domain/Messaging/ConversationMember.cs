@@ -20,5 +20,16 @@ public class ConversationMember
     /// <summary>Nur für private Unterhaltungen. Gruppenchats nutzen <c>GroupMember.IsMuted</c>.</summary>
     public bool IsMuted { get; set; }
 
+    public const int MaxPinned = 3;
+
+    /// <summary>
+    /// Der Nutzer hat die Unterhaltung ins Archiv gelegt. Nur seine Ansicht ändert sich, den anderen bleibt sie in der Liste.
+    /// Eine neue Nachricht holt sie zurück, außer sie ist stummgeschaltet.
+    /// </summary>
+    public bool IsArchived { get; set; }
+
+    /// <summary>Wann der Nutzer die Unterhaltung angeheftet hat. <c>null</c>, wenn nicht. Angeheftete stehen oben, die ältere Anheftung zuerst.</summary>
+    public DateTime? PinnedAt { get; set; }
+
     public Conversation? Conversation { get; set; }
 }

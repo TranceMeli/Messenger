@@ -13,6 +13,7 @@ Alle Rechte einer Gruppe stehen an genau einer Stelle: `GroupPermissions` in `ba
 | Meldungen sehen (`ViewReports`) | | ✓ | ✓ |
 | Über Meldungen entscheiden (`ResolveReports`) | | ✓ | ✓ |
 | Mitglieder entfernen (`RemoveMembers`) | | ✓ | ✓ |
+| Nachrichten anderer im Gruppenchat löschen (`DeleteMessages`) | | ✓ | ✓ |
 | Name und Beschreibung ändern (`EditGroupInfo`) | | | ✓ |
 | Moderatoren ernennen und entziehen (`ManageRoles`) | | | ✓ |
 
@@ -58,5 +59,6 @@ Verlässt ein Admin die Gruppe, wird ein Moderator Admin (der dienstälteste), s
 | `GET /api/groups/{id}` | `ViewGroup` | 200 mit Mitgliedern und eigenen Rechten |
 | `PUT /api/groups/{id}` mit `{ name, description }` | `EditGroupInfo` | 204, 400 bei leerem oder zu langem Namen |
 | `PUT /api/groups/{id}/members/{userId}/role` mit `{ role }` | `ManageRoles` | 204, 403 gegen sich selbst oder andere Admins, 400 bei „Admin“ |
+| `DELETE /api/conversations/{id}/messages/{seq}` (Gruppenchat, fremde Nachricht) | `DeleteMessages` und `CanActOn` | 204, 403 gegen Admins, andere Moderatoren oder bei fehlendem Recht |
 
 Die Mitgliederliste enthält Bio, Sprache und Zeitzone nur, wenn das Mitglied sie in seinem Profil freigegeben hat.

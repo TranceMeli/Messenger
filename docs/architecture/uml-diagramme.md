@@ -653,6 +653,8 @@ erDiagram
         long LastDeliveredSeq "zugestellt bis"
         long LastReadSeq "gelesen bis"
         bool IsMuted "nur privat"
+        bool IsArchived "persönlich, Archiv des Nutzers"
+        datetime PinnedAt "persönlich, null = nicht angeheftet"
     }
     Messages {
         guid Id PK
@@ -660,7 +662,29 @@ erDiagram
         guid SenderId FK
         long Seq "lückenlos je Unterhaltung"
         guid ClientMessageId "eindeutig je Absender"
-        string Body "höchstens 4000 Zeichen"
+        string Body "höchstens 4000 Zeichen, bei Gelöschten leer"
+        datetime CreatedAt
+        datetime EditedAt "null = nie bearbeitet"
+        datetime DeletedAt "null = nicht gelöscht"
+        guid DeletedById "Absender oder Moderator"
+        guid ReplyToMessageId "Antwort auf eine Nachricht derselben Unterhaltung"
+    }
+    MessageAttachments {
+        guid Id PK
+        guid MessageId FK "höchstens ein Anhang je Nachricht"
+        string FileName "bereinigt"
+        string ContentType "aus dem Inhalt erkannt"
+        string Kind "Image, File"
+        long SizeBytes
+        int Width
+        int Height
+        string StorageKey "vom Server erzeugt"
+        string ThumbnailKey
+    }
+    MessageReactions {
+        guid MessageId PK
+        guid UserId PK
+        string Emoji PK "feste Auswahl, sechs Emojis"
         datetime CreatedAt
     }
     UserReports {

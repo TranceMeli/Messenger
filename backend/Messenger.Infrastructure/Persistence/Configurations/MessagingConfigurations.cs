@@ -61,5 +61,22 @@ public class MessageConfiguration : IEntityTypeConfiguration<Message>
         e.HasOne(m => m.Conversation).WithMany().HasForeignKey(m => m.ConversationId).OnDelete(DeleteBehavior.Cascade);
         // Nachrichten bleiben auch ohne Absender-Konto Teil des Verlaufs der anderen.
         e.HasOne<ApplicationUser>().WithMany().HasForeignKey(m => m.SenderId).OnDelete(DeleteBehavior.Restrict);
+        // Antworten verweisen auf eine frühere Nachricht. Fällt diese je weg, bleibt die Antwort ohne Zitat bestehen.
+        e.HasOne<Message>().WithMany().HasForeignKey(m => m.ReplyToMessageId).OnDelete(DeleteBehavior.SetNull);
+    }
+}
+
+public class MessageReactionConfiguration : IEntityTypeConfiguration<MessageReaction>
+{
+    public void Configure(EntityTypeBuilder<MessageReaction> e)
+    {
+        e.ToTable("MessageReactions");
+        // Eine Person kann jedes Emoji nur einmal auf dieselbe Nachricht setzen.
+        e.HasKey(r => new { r.MessageId, r.UserId, r.Emoji });
+        e.Property(r => r.Emoji).HasMaxLength(Reactions.EmojiMaxLength).IsRequired();
+        e.HasIndex(r => r.UserId);
+
+        e.HasOne(r => r.Message).WithMany().HasForeignKey(r => r.MessageId).OnDelete(DeleteBehavior.Cascade);
+        e.HasOne<ApplicationUser>().WithMany().HasForeignKey(r => r.UserId).OnDelete(DeleteBehavior.Cascade);
     }
 }

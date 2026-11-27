@@ -12,6 +12,9 @@ public class ApiFactory : WebApplicationFactory<Program>
 {
     private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"weeoo-test-{Guid.NewGuid():N}.db");
 
+    /// <summary>Eigener Medienordner je Factory, damit Tests sich keine Dateien teilen und nichts im Projekt liegen bleibt.</summary>
+    public string MediaPath { get; } = Path.Combine(Path.GetTempPath(), $"weeoo-media-{Guid.NewGuid():N}");
+
     public const string Csrf = "X-WeeOo-Csrf";
 
     public ApiFactory() : this(1000)
@@ -35,6 +38,7 @@ public class ApiFactory : WebApplicationFactory<Program>
         Set("Jwt__SigningKey", "TEST-signing-key-for-integration-tests-0123456789");
         Set("ConnectionStrings__Default", $"Data Source={_dbPath}");
         Set("Database__MigrateOnStartup", "true");
+        Set("Media__RootPath", MediaPath);
         // Die Tests rufen den Matching-Lauf selbst auf. Ein Job im Hintergrund würde ihre Daten unbemerkt verändern.
         Set("Matching__JobEnabled", "false");
         Set("Groups__JobEnabled", "false");
@@ -60,6 +64,10 @@ public class ApiFactory : WebApplicationFactory<Program>
         try
         {
             File.Delete(_dbPath);
+            if (Directory.Exists(MediaPath))
+            {
+                Directory.Delete(MediaPath, recursive: true);
+            }
         }
         catch (IOException)
         {

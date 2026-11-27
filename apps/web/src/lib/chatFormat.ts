@@ -1,4 +1,4 @@
-import type { ChatMessageDto } from '@weeoo/models'
+import type { ChatMessageDto, ReplyPreview } from '@weeoo/models'
 import { parseUtc } from '@/lib/time'
 
 const clock = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit' })
@@ -46,6 +46,18 @@ export function formatDayLabel(iso: string, now: Date = new Date()): string {
 
 export const sameDay = (a: string, b: string) => startOfDay(parseUtc(a)) === startOfDay(parseUtc(b))
 
+/**
+ * So lange nach dem Senden lässt sich eine eigene Nachricht bearbeiten. Muss zu `Messaging:EditWindowMinutes` der API
+ * passen (Standard 15). Der Server entscheidet, das Frontend blendet den Eintrag nur rechtzeitig aus.
+ */
+export const EDIT_WINDOW_MINUTES = 15
+
+/** Wie viele ganze Minuten das Bearbeitungsfenster noch offen ist, aufgerundet. 0 heißt: geschlossen. */
+export function editMinutesLeft(createdAt: string, now: Date = new Date()): number {
+  const left = EDIT_WINDOW_MINUTES * 60_000 - (now.getTime() - parseUtc(createdAt).getTime())
+  return left > 0 ? Math.ceil(left / 60_000) : 0
+}
+
 /** Kurze Vorschau für die Chat-Liste: ein Zeilenumbruch wird zum Leerzeichen, Langes wird gekürzt. */
 export function previewOf(body: string, max = 80): string {
   const flat = body.replace(/\s+/g, ' ').trim()
@@ -61,6 +73,46 @@ export interface LocalMessage {
   createdAt: string
   state: 'pending' | 'failed'
   error?: string
+  /** Die Nachricht, auf die geantwortet wird. Wird beim Wiederholen mit derselben ID erneut gesendet. */
+  replyToMessageId?: string
+  /** Zitat für die vorläufige Anzeige, bis der Server das echte liefert. */
+  replyTo?: ReplyPreview
+  /** Eine Nachricht mit Datei. `file` bleibt im Speicher, damit „Erneut senden“ sie nicht noch einmal wählen lässt. */
+  attachment?: {
+    name: string
+    size: number
+    kind: 'Image' | 'File'
+    /** Adresse der gewählten Datei für die Vorschau, solange sie hochgeladen wird. */
+    previewUrl?: string
+  }
+  file?: File
+  /** Fortschritt des Uploads in Prozent. */
+  progress?: number
+  /** Ein Fehler, den ein erneuter Versuch beheben kann (Verbindung). Bei „zu groß“ oder „nicht erlaubt“ nicht. */
+  retryable?: boolean
+}
+
+/** Der Text eines Zitats: einzeilig und gekürzt, wie der Server ihn liefert. */
+export function quoteText(body: string, max = 140): string {
+  const flat = body.replace(/\s+/g, ' ').trim()
+  return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat
+}
+
+/** Das Zitat für eine Antwort auf diese Nachricht, wie der Server es später liefern wird. */
+export function quoteOf(message: ChatMessageDto): ReplyPreview {
+  // Ohne Text zitiert eine Nachricht mit Datei diese, wie es auch der Server tut.
+  const fallback =
+    message.attachment?.kind === 'Image' ? 'Foto' : (message.attachment?.fileName ?? '')
+  return {
+    messageId: message.id,
+    seq: message.seq,
+    senderId: message.senderId,
+    senderName: message.senderName,
+    text: quoteText(message.body) || fallback,
+    isDeleted: false,
+    unavailable: false,
+    senderBlockedByMe: false,
+  }
 }
 
 export type TimelineItem =

@@ -8,6 +8,9 @@ const mocks = vi.hoisted(() => ({
   list: vi.fn(),
   messages: vi.fn(),
   send: vi.fn(),
+  editMessage: vi.fn(),
+  deleteMessage: vi.fn(),
+  setReaction: vi.fn(),
   startDirect: vi.fn(),
   read: vi.fn(),
   mute: vi.fn(),
@@ -25,6 +28,9 @@ vi.mock('@/services/api', () => ({
       list: mocks.list,
       messages: mocks.messages,
       send: mocks.send,
+      editMessage: mocks.editMessage,
+      deleteMessage: mocks.deleteMessage,
+      setReaction: mocks.setReaction,
       startDirect: mocks.startDirect,
       read: mocks.read,
       mute: mocks.mute,
@@ -254,7 +260,7 @@ describe('chat store', () => {
       )
       await chat.retry('c1', failed.id)
 
-      expect(mocks.send).toHaveBeenLastCalledWith('c1', failed.id, 'Hallo')
+      expect(mocks.send).toHaveBeenLastCalledWith('c1', failed.id, 'Hallo', undefined)
       expect(mocks.send.mock.calls[0]![1]).toBe(failed.id)
       expect(chat.thread('c1').pending).toHaveLength(0)
       expect(chat.thread('c1').messages).toHaveLength(1)
@@ -538,8 +544,33 @@ describe('chat store', () => {
       await mocks.handlers!.onConnected(true)
 
       expect(mocks.list).toHaveBeenCalledTimes(1)
-      expect(mocks.messages).toHaveBeenLastCalledWith('c1', { afterSeq: 1, limit: 100 })
+      expect(mocks.messages).toHaveBeenCalledWith('c1', { afterSeq: 1, limit: 100 })
+      // Danach werden die neuesten Nachrichten noch einmal geholt, damit Bearbeitungen und Löschungen ankommen.
+      expect(mocks.messages).toHaveBeenLastCalledWith('c1', { limit: 50 })
       expect(chat.thread('c1').messages.map((m) => m.seq)).toEqual([1, 2])
+    })
+
+    it('picks up edits and deletions made while the connection was down', async () => {
+      const chat = await setup([summary()], [dto(1), dto(2)])
+      await chat.openConversation('c1')
+      mocks.messages
+        .mockResolvedValueOnce({ messages: [], hasMore: false, lastSeq: 2 })
+        .mockResolvedValueOnce({
+          messages: [
+            dto(1, { body: 'Neu gefasst', editedAt: '2026-11-26T09:10:00' }),
+            dto(2, { body: '', isDeleted: true }),
+          ],
+          hasMore: false,
+          lastSeq: 2,
+        })
+
+      await mocks.handlers!.onConnected(true)
+
+      expect(chat.thread('c1').messages[0]).toMatchObject({
+        body: 'Neu gefasst',
+        editedAt: '2026-11-26T09:10:00',
+      })
+      expect(chat.thread('c1').messages[1]).toMatchObject({ body: '', isDeleted: true })
     })
 
     it('keeps following pages while there are more after a long pause', async () => {
@@ -639,6 +670,537 @@ describe('chat store', () => {
       mocks.mute.mockResolvedValueOnce(undefined)
       await chat.setMuted('c1', true)
       expect(chat.summary('c1')?.isMuted).toBe(true)
+    })
+  })
+
+  describe('editing and deleting', () => {
+    const edited = (seq: number, body: string): ChatMessageDto =>
+      dto(seq, { isMine: true, body, editedAt: '2026-11-26T09:10:00' })
+
+    it('shows the server answer after an edit and keeps the preview of the last message in step', async () => {
+      const chat = await setup(
+        [
+          summary({
+            lastMessage: {
+              seq: 2,
+              body: 'Alt',
+              senderId: 'me',
+              senderName: 'Ich',
+              isMine: true,
+              senderBlockedByMe: false,
+              createdAt: '2026-11-26T09:02:00',
+              status: 'Sent',
+            },
+          }),
+        ],
+        [dto(1), dto(2, { isMine: true, body: 'Alt' })],
+      )
+      await chat.openConversation('c1')
+      mocks.editMessage.mockResolvedValue(edited(2, 'Neu'))
+
+      await chat.editMessage('c1', 2, '  Neu ')
+
+      expect(mocks.editMessage).toHaveBeenCalledWith('c1', 2, 'Neu')
+      expect(chat.thread('c1').messages[1]).toMatchObject({
+        body: 'Neu',
+        editedAt: '2026-11-26T09:10:00',
+      })
+      expect(chat.summary('c1')?.lastMessage?.body).toBe('Neu')
+    })
+
+    it('leaves everything as it was when the server refuses the edit', async () => {
+      const chat = await setup([summary()], [dto(1, { isMine: true, body: 'Alt' })])
+      await chat.openConversation('c1')
+      mocks.editMessage.mockRejectedValue(problem(409))
+
+      await expect(chat.editMessage('c1', 1, 'Neu')).rejects.toBeTruthy()
+
+      expect(chat.thread('c1').messages[0]!.body).toBe('Alt')
+    })
+
+    it('marks an own message as deleted only after the server agreed', async () => {
+      const chat = await setup([summary()], [dto(1, { isMine: true })])
+      await chat.openConversation('c1')
+      mocks.deleteMessage.mockRejectedValueOnce(problem(500))
+
+      await expect(chat.deleteMessage('c1', 1)).rejects.toBeTruthy()
+      expect(chat.thread('c1').messages[0]!.isDeleted).toBeFalsy()
+
+      mocks.deleteMessage.mockResolvedValueOnce(undefined)
+      await chat.deleteMessage('c1', 1)
+      expect(chat.thread('c1').messages[0]).toMatchObject({
+        body: '',
+        isDeleted: true,
+        deletedByModeration: false,
+      })
+    })
+
+    it('marks a deletion of someone elses message as moderation', async () => {
+      const chat = await setup([summary({ canDeleteForOthers: true })], [dto(1)])
+      await chat.openConversation('c1')
+      mocks.deleteMessage.mockResolvedValue(undefined)
+
+      await chat.deleteMessage('c1', 1)
+
+      expect(chat.thread('c1').messages[0]).toMatchObject({
+        isDeleted: true,
+        deletedByModeration: true,
+      })
+    })
+
+    it('applies an edit event from someone else to the thread and the preview', async () => {
+      const chat = await setup(
+        [
+          summary({
+            lastMessage: {
+              seq: 2,
+              body: 'Alt',
+              senderId: 'u2',
+              senderName: 'Ben',
+              isMine: false,
+              senderBlockedByMe: false,
+              createdAt: '2026-11-26T09:02:00',
+              status: null,
+            },
+          }),
+        ],
+        [dto(1), dto(2, { body: 'Alt' })],
+      )
+      await chat.openConversation('c1')
+
+      mocks.handlers!.onMessageEdited({
+        conversationId: 'c1',
+        messageId: 'm2',
+        seq: 2,
+        body: 'Korrigiert',
+        editedAt: '2026-11-26T09:05:00',
+      })
+
+      expect(chat.thread('c1').messages[1]).toMatchObject({
+        body: 'Korrigiert',
+        editedAt: '2026-11-26T09:05:00',
+      })
+      expect(chat.summary('c1')?.lastMessage?.body).toBe('Korrigiert')
+    })
+
+    it('applies a deletion event to the thread and the preview, without any text', async () => {
+      const chat = await setup(
+        [
+          summary({
+            lastMessage: {
+              seq: 2,
+              body: 'Geheim',
+              senderId: 'u2',
+              senderName: 'Ben',
+              isMine: false,
+              senderBlockedByMe: false,
+              createdAt: '2026-11-26T09:02:00',
+              status: null,
+            },
+          }),
+        ],
+        [dto(1), dto(2, { body: 'Geheim' })],
+      )
+      await chat.openConversation('c1')
+
+      mocks.handlers!.onMessageDeleted({
+        conversationId: 'c1',
+        messageId: 'm2',
+        seq: 2,
+        byModeration: true,
+      })
+
+      expect(chat.thread('c1').messages[1]).toMatchObject({
+        body: '',
+        isDeleted: true,
+        deletedByModeration: true,
+      })
+      expect(chat.summary('c1')?.lastMessage).toMatchObject({
+        body: '',
+        isDeleted: true,
+        deletedByModeration: true,
+      })
+    })
+
+    it('ignores events for conversations that are not loaded', async () => {
+      const chat = await setup([summary()])
+
+      expect(() => {
+        mocks.handlers!.onMessageEdited({
+          conversationId: 'other',
+          messageId: 'x',
+          seq: 1,
+          body: 'x',
+          editedAt: '2026-11-26T09:05:00',
+        })
+        mocks.handlers!.onMessageDeleted({
+          conversationId: 'other',
+          messageId: 'x',
+          seq: 1,
+          byModeration: false,
+        })
+      }).not.toThrow()
+      expect(chat.conversations).toHaveLength(1)
+    })
+
+    it('does not overwrite a deleted message when a late edit event arrives', async () => {
+      const chat = await setup([summary()], [dto(1)])
+      await chat.openConversation('c1')
+      mocks.handlers!.onMessageDeleted({
+        conversationId: 'c1',
+        messageId: 'm1',
+        seq: 1,
+        byModeration: false,
+      })
+
+      mocks.handlers!.onMessageEdited({
+        conversationId: 'c1',
+        messageId: 'm1',
+        seq: 1,
+        body: 'Wieder da?',
+        editedAt: '2026-11-26T09:05:00',
+      })
+
+      expect(chat.thread('c1').messages[0]).toMatchObject({ body: '', isDeleted: true })
+    })
+  })
+
+  describe('replies', () => {
+    const quote = {
+      messageId: 'm1',
+      seq: 1,
+      senderId: 'u2',
+      senderName: 'Ben',
+      text: 'Wann treffen wir uns?',
+      isDeleted: false,
+      unavailable: false,
+      senderBlockedByMe: false,
+    }
+
+    it('sends the id of the original and shows the quote at once', async () => {
+      const chat = await setup([summary()], [dto(1, { body: 'Wann treffen wir uns?' })])
+      await chat.openConversation('c1')
+      mocks.send.mockResolvedValue(
+        dto(2, { isMine: true, body: 'Um 18 Uhr', clientMessageId: 'x' }),
+      )
+
+      const sending = chat.send('c1', 'Um 18 Uhr', quote)
+
+      expect(chat.thread('c1').pending[0]).toMatchObject({ replyToMessageId: 'm1', replyTo: quote })
+      await sending
+      expect(mocks.send).toHaveBeenCalledWith('c1', expect.any(String), 'Um 18 Uhr', 'm1')
+    })
+
+    it('keeps the reply when a failed send is retried with the same id', async () => {
+      const chat = await setup([summary()], [dto(1)])
+      await chat.openConversation('c1')
+      mocks.send.mockRejectedValueOnce(problem(500))
+      await chat.send('c1', 'Antwort', quote)
+      const failed = chat.thread('c1').pending[0]!
+      mocks.send.mockResolvedValue(dto(2, { isMine: true, clientMessageId: failed.id }))
+
+      await chat.retry('c1', failed.id)
+
+      expect(mocks.send).toHaveBeenLastCalledWith('c1', failed.id, 'Antwort', 'm1')
+    })
+
+    it('loads a reply that arrives live over REST, because only the server knows what the viewer may see in the quote', async () => {
+      const chat = await setup([summary()], [dto(1)])
+      await chat.openConversation('c1')
+      mocks.messages.mockResolvedValueOnce({
+        messages: [dto(2, { replyTo: { ...quote, text: 'Nachricht 1' } })],
+        hasMore: false,
+        lastSeq: 2,
+      })
+
+      await mocks.handlers!.onMessageCreated({
+        conversationId: 'c1',
+        messageId: 'm2',
+        seq: 2,
+        senderId: 'u3',
+        senderName: 'Cem',
+        body: 'Antwort',
+        createdAt: '2026-11-26T09:02:00',
+        replyToMessageId: 'm1',
+      })
+
+      expect(mocks.messages).toHaveBeenLastCalledWith('c1', { afterSeq: 1, limit: 100 })
+      expect(chat.thread('c1').messages[1]!.replyTo?.text).toBe('Nachricht 1')
+    })
+  })
+
+  describe('quotes stay in step with their original', () => {
+    const quote = {
+      messageId: 'm1',
+      seq: 1,
+      senderId: 'u2',
+      senderName: 'Ben',
+      text: 'Alter Text',
+      isDeleted: false,
+      unavailable: false,
+      senderBlockedByMe: false,
+    }
+
+    it('removes the text from quotes at once when the original is deleted', async () => {
+      const chat = await setup(
+        [summary()],
+        [dto(1, { body: 'Alter Text' }), dto(2, { replyTo: { ...quote } })],
+      )
+      await chat.openConversation('c1')
+
+      mocks.handlers!.onMessageDeleted({
+        conversationId: 'c1',
+        messageId: 'm1',
+        seq: 1,
+        byModeration: false,
+      })
+
+      expect(chat.thread('c1').messages[1]!.replyTo).toMatchObject({ isDeleted: true, text: '' })
+    })
+
+    it('shows the new text in quotes when the original is edited', async () => {
+      const chat = await setup(
+        [summary()],
+        [dto(1, { body: 'Alter Text' }), dto(2, { replyTo: { ...quote } })],
+      )
+      await chat.openConversation('c1')
+
+      mocks.handlers!.onMessageEdited({
+        conversationId: 'c1',
+        messageId: 'm1',
+        seq: 1,
+        body: 'Neuer   Text',
+        editedAt: '2026-11-26T09:05:00',
+      })
+
+      expect(chat.thread('c1').messages[1]!.replyTo!.text).toBe('Neuer Text')
+    })
+
+    it('does not reveal the text of a blocked sender through an edit', async () => {
+      const chat = await setup(
+        [summary()],
+        [dto(1), dto(2, { replyTo: { ...quote, senderBlockedByMe: true, text: '' } })],
+      )
+      await chat.openConversation('c1')
+
+      mocks.handlers!.onMessageEdited({
+        conversationId: 'c1',
+        messageId: 'm1',
+        seq: 1,
+        body: 'Geheim',
+        editedAt: '2026-11-26T09:05:00',
+      })
+
+      expect(chat.thread('c1').messages[1]!.replyTo!.text).toBe('')
+    })
+
+    it('leaves quotes of other messages alone', async () => {
+      const chat = await setup(
+        [summary()],
+        [dto(1), dto(2), dto(3, { replyTo: { ...quote, messageId: 'm2', seq: 2, text: 'Zwei' } })],
+      )
+      await chat.openConversation('c1')
+
+      mocks.handlers!.onMessageDeleted({
+        conversationId: 'c1',
+        messageId: 'm1',
+        seq: 1,
+        byModeration: false,
+      })
+
+      expect(chat.thread('c1').messages[2]!.replyTo).toMatchObject({
+        isDeleted: false,
+        text: 'Zwei',
+      })
+    })
+  })
+
+  describe('file messages arriving live', () => {
+    const event = {
+      conversationId: 'c1',
+      messageId: 'm2',
+      seq: 2,
+      senderId: 'u3',
+      senderName: 'Cem',
+      body: '',
+      createdAt: '2026-11-26T09:02:00',
+      hasAttachment: true,
+    }
+    const photo = {
+      fileName: 'Strand.png',
+      contentType: 'image/png',
+      kind: 'Image' as const,
+      sizeBytes: 1000,
+      width: 10,
+      height: 10,
+      hasThumbnail: true,
+    }
+
+    it('loads the message over REST and shows the real kind in the chat list', async () => {
+      const chat = await setup([summary()], [dto(1)])
+      await chat.openConversation('c1')
+      mocks.messages.mockResolvedValueOnce({
+        messages: [dto(2, { attachment: photo })],
+        hasMore: false,
+        lastSeq: 2,
+      })
+
+      await mocks.handlers!.onMessageCreated(event)
+
+      expect(mocks.messages).toHaveBeenLastCalledWith('c1', { afterSeq: 1, limit: 100 })
+      expect(chat.thread('c1').messages[1]!.attachment?.fileName).toBe('Strand.png')
+      expect(chat.summary('c1')?.lastMessage?.attachmentKind).toBe('Image')
+    })
+
+    it('reloads the list when the history is not open, so the preview gets the real kind', async () => {
+      const chat = await setup([summary()])
+      mocks.list.mockResolvedValue({
+        conversations: [
+          summary({
+            lastMessage: {
+              seq: 2,
+              body: '',
+              senderId: 'u3',
+              senderName: 'Cem',
+              isMine: false,
+              senderBlockedByMe: false,
+              createdAt: '2026-11-26T09:02:00',
+              status: null,
+              attachmentKind: 'Image',
+            },
+          }),
+        ],
+        totalUnread: 1,
+      })
+
+      await mocks.handlers!.onMessageCreated(event)
+      expect(chat.summary('c1')?.lastMessage?.attachmentKind).toBe('File')
+      await vi.advanceTimersByTimeAsync(500)
+
+      expect(chat.summary('c1')?.lastMessage?.attachmentKind).toBe('Image')
+    })
+
+    it('leaves plain messages without a file kind', async () => {
+      const chat = await setup([summary()])
+
+      await mocks.handlers!.onMessageCreated({ ...event, hasAttachment: false, body: 'Hallo' })
+
+      expect(chat.summary('c1')?.lastMessage?.attachmentKind).toBeNull()
+    })
+  })
+
+  describe('reactions', () => {
+    const reaction = (emoji: string, count: number, mine: boolean) => ({ emoji, count, mine })
+
+    it('shows my reaction at once and takes the counts the server answers with', async () => {
+      const chat = await setup([summary()], [dto(1, { reactions: [reaction('👍', 1, false)] })])
+      await chat.openConversation('c1')
+      mocks.setReaction.mockResolvedValue([reaction('👍', 2, true)])
+
+      const pending = chat.toggleReaction('c1', 1, '👍')
+
+      expect(chat.thread('c1').messages[0]!.reactions).toEqual([reaction('👍', 2, true)])
+      await pending
+      expect(mocks.setReaction).toHaveBeenCalledWith('c1', 1, '👍', true)
+    })
+
+    it('removes my reaction when tapped again, and drops the chip when nobody is left', async () => {
+      const chat = await setup([summary()], [dto(1, { reactions: [reaction('👍', 1, true)] })])
+      await chat.openConversation('c1')
+      mocks.setReaction.mockResolvedValue([])
+
+      const pending = chat.toggleReaction('c1', 1, '👍')
+
+      expect(chat.thread('c1').messages[0]!.reactions).toEqual([])
+      await pending
+      expect(mocks.setReaction).toHaveBeenCalledWith('c1', 1, '👍', false)
+    })
+
+    it('adds a new emoji next to existing ones', async () => {
+      const chat = await setup([summary()], [dto(1, { reactions: [reaction('👍', 3, false)] })])
+      await chat.openConversation('c1')
+      mocks.setReaction.mockResolvedValue([reaction('👍', 3, false), reaction('❤️', 1, true)])
+
+      await chat.toggleReaction('c1', 1, '❤️')
+
+      expect(chat.thread('c1').messages[0]!.reactions).toEqual([
+        reaction('👍', 3, false),
+        reaction('❤️', 1, true),
+      ])
+    })
+
+    it('rolls the display back when the server refuses', async () => {
+      const chat = await setup([summary()], [dto(1, { reactions: [reaction('👍', 1, false)] })])
+      await chat.openConversation('c1')
+      mocks.setReaction.mockRejectedValue(problem(409))
+
+      await expect(chat.toggleReaction('c1', 1, '👍')).rejects.toBeTruthy()
+
+      expect(chat.thread('c1').messages[0]!.reactions).toEqual([reaction('👍', 1, false)])
+    })
+
+    it('ignores reactions on deleted or unknown messages', async () => {
+      const chat = await setup([summary()], [dto(1, { isDeleted: true, body: '' })])
+      await chat.openConversation('c1')
+
+      await chat.toggleReaction('c1', 1, '👍')
+      await chat.toggleReaction('c1', 99, '👍')
+
+      expect(mocks.setReaction).not.toHaveBeenCalled()
+    })
+
+    it('reloads exactly the changed message when someone else reacts', async () => {
+      const chat = await setup([summary()], [dto(1), dto(2)])
+      await chat.openConversation('c1')
+      mocks.messages.mockResolvedValueOnce({
+        messages: [dto(2, { reactions: [reaction('🎉', 2, false)] })],
+        hasMore: false,
+        lastSeq: 2,
+      })
+
+      mocks.handlers!.onReactionsChanged({ conversationId: 'c1', messageId: 'm2', seq: 2 })
+      await vi.advanceTimersByTimeAsync(300)
+
+      expect(mocks.messages).toHaveBeenLastCalledWith('c1', { afterSeq: 1, limit: 1 })
+      expect(chat.thread('c1').messages[1]!.reactions).toEqual([reaction('🎉', 2, false)])
+      expect(chat.thread('c1').messages[0]!.reactions).toBeUndefined()
+    })
+
+    it('bundles a burst of events for one message into one reload', async () => {
+      const chat = await setup([summary()], [dto(1)])
+      await chat.openConversation('c1')
+      mocks.messages.mockClear()
+      mocks.messages.mockResolvedValue({ messages: [dto(1)], hasMore: false, lastSeq: 1 })
+
+      for (let i = 0; i < 5; i++)
+        mocks.handlers!.onReactionsChanged({ conversationId: 'c1', messageId: 'm1', seq: 1 })
+      await vi.advanceTimersByTimeAsync(300)
+
+      expect(mocks.messages).toHaveBeenCalledTimes(1)
+    })
+
+    it('ignores events of conversations that are not open', async () => {
+      await setup([summary()])
+      mocks.messages.mockClear()
+
+      mocks.handlers!.onReactionsChanged({ conversationId: 'other', messageId: 'x', seq: 1 })
+      await vi.advanceTimersByTimeAsync(300)
+
+      expect(mocks.messages).not.toHaveBeenCalled()
+    })
+
+    it('clears the reactions of a message that gets deleted', async () => {
+      const chat = await setup([summary()], [dto(1, { reactions: [reaction('👍', 2, true)] })])
+      await chat.openConversation('c1')
+
+      mocks.handlers!.onMessageDeleted({
+        conversationId: 'c1',
+        messageId: 'm1',
+        seq: 1,
+        byModeration: false,
+      })
+
+      expect(chat.thread('c1').messages[0]!.reactions).toEqual([])
     })
   })
 

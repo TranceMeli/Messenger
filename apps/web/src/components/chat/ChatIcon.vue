@@ -45,6 +45,36 @@ const icons = {
     ['path', { d: 'M12 11v5M12 7.5v.5' }],
   ],
   chat: [['path', { d: 'M4 5h16v11H9l-5 4z' }]],
+  edit: [['path', { d: 'M4 20h4L19 9l-4-4L4 16z' }]],
+  reply: [['path', { d: 'M9 7L4 12l5 5M4 12h9a7 7 0 0 1 7 7' }]],
+  pin: [['path', { d: 'M12 17v5M8 3h8l-1 6 3 4H6l3-4z' }]],
+  archive: [['path', { d: 'M3 5h18v4H3zM5 9v10h14V9M10 13h4' }]],
+  dots: [
+    ['circle', { cx: '12', cy: '5', r: '1.7' }],
+    ['circle', { cx: '12', cy: '12', r: '1.7' }],
+    ['circle', { cx: '12', cy: '19', r: '1.7' }],
+  ],
+  clip: [['path', { d: 'M20 11l-8 8a5 5 0 0 1-7-7l9-9a3.5 3.5 0 0 1 5 5l-9 9a2 2 0 0 1-3-3l8-8' }]],
+  image: [
+    ['rect', { x: '3', y: '4', width: '18', height: '16', rx: '2' }],
+    ['circle', { cx: '9', cy: '10', r: '2' }],
+    ['path', { d: 'M21 16l-5-5-9 9' }],
+  ],
+  file: [
+    ['path', { d: 'M6 3h8l4 4v14H6z' }],
+    ['path', { d: 'M14 3v4h4' }],
+  ],
+  download: [['path', { d: 'M12 4v11M7 11l5 5 5-5M5 20h14' }]],
+  smile: [
+    ['circle', { cx: '12', cy: '12', r: '9' }],
+    ['path', { d: 'M8 14s1.5 2 4 2 4-2 4-2M9 9.5v.5M15 9.5v.5' }],
+  ],
+  trash: [['path', { d: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13' }]],
+  close: [['path', { d: 'M6 6l12 12M18 6L6 18' }]],
+  copy: [
+    ['rect', { x: '9', y: '9', width: '11', height: '11', rx: '2' }],
+    ['path', { d: 'M5 15V6a2 2 0 0 1 2-2h8' }],
+  ],
 } satisfies Record<string, Shape[]>
 
 const props = withDefaults(
