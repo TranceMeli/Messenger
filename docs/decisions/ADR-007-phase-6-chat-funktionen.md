@@ -1,6 +1,6 @@
 # ADR-007: Phase 6, Chat-Funktionen ausbauen, Plan
 
-Status: Plan, Entscheidungen 1 bis 4 getroffen (2026-11-26), Schritt 0 (Mockups) erledigt, wartet auf Freigabe
+Status: Schritt 0 bis 7 und 9 erledigt, Phase 6 ist für die Webversion abgenommen (2026-11-28). Schritt 8 zurückgestellt. Die Datenbank wechselt vor Schritt 6 auf PostgreSQL, siehe [ADR-008](ADR-008-postgresql.md).
 
 Umfang laut Master-Prompt: Medien, Push, Suche, Archiv, Reaktionen, Antworten, Bearbeiten und Löschen, Einstellungen, Datenschutz. Dazu die Reste aus Phase 5: Emoji-Knopf, Online-Status, angeheftete Chats, Lesebestätigungen abschaltbar.
 
@@ -10,7 +10,7 @@ Umfang laut Master-Prompt: Medien, Push, Suche, Archiv, Reaktionen, Antworten, B
 |---|---|
 | Speicherort der Medien | Dateisystem hinter der Schnittstelle `IMediaStorage` (in Docker als Volume). Ein Wechsel zu S3 ist später ein Austausch der Implementierung. |
 | Push | Web Push (VAPID) jetzt, ohne Drittanbieter. FCM und APNs kommen mit Desktop und Mobile in Phase 7 und 8. |
-| Suche | Serverseitig mit SQLite FTS5. Mit Ende-zu-Ende-Verschlüsselung (Phase 10, betrifft Suche und Medien), Synchronisierung über Geräte (Phase 9) und SignalR über mehrere Server-Instanzen (siehe unten). Das App-weite Moderationsteam ist jetzt Teil von Schritt 8.
+| Suche | Serverseitig mit SQLite FTS5 (seit ADR-008 mit PostgreSQL-Volltextsuche). Mit Ende-zu-Ende-Verschlüsselung (Phase 10) muss sie auf den Client wandern, das ist dort einzuplanen. |
 | Löschen und Bearbeiten | Löschen für alle als Platzhalter „Nachricht gelöscht“. Bearbeiten innerhalb von 15 Minuten mit Vermerk „bearbeitet“. Meldungen behalten ihre Textkopie (ADR-005). |
 
 ## Vorschläge (bitte prüfen)
@@ -39,14 +39,14 @@ Jeder Schritt endet mit Tests und einer Freigabe.
 5. Suche
 6. Einstellungen und Datenschutz (Lesebestätigung, Tippanzeige, Zuletzt online)
 7. Push (Abo, Versand, Stummschaltung, Einstellungen)
-8. Betriebsreife (neu, siehe „Ergänzung: Betriebsreife“): App-weites Moderationsteam, Docker-Test, Virenscan für Anhänge, SECURITY.md
+8. Betriebsreife (neu, siehe „Ergänzung: Betriebsreife“): App-weites Moderationsteam, Docker-Test, Virenscan für Anhänge, SECURITY.md. **Zurückgestellt (2026-11-28): WeeOo läuft vorerst nur lokal, der Schritt kommt, wenn ein Betrieb für andere Menschen ansteht.**
 9. Gesamtprüfung, Doku, End-to-End-Tests (deckt jetzt auch Schritt 8 ab)
 
 Die Reihenfolge ist so gewählt, dass Bearbeiten und Löschen zuerst stehen: Antworten, Reaktionen und Medien bauen auf einer Nachricht auf, die sich ändern kann.
 
 ## Bewusst nicht in Phase 6
 
-Ende-zu-Ende-Verschlüsselung (Phase 10, betrifft Suche und Medien), Synchronisierung über Geräte (Phase 9), ein App-weites Moderationsteam, SignalR über mehrere Server-Instanzen.
+Ende-zu-Ende-Verschlüsselung (Phase 10, betrifft Suche und Medien), Synchronisierung über Geräte (Phase 9) und SignalR über mehrere Server-Instanzen (siehe unten). Das App-weite Moderationsteam ist Teil von Schritt 8.
 
 ## Schritt 0: Mockups (erledigt)
 
@@ -108,7 +108,51 @@ Einzelheiten in [messaging.md](../architecture/messaging.md), Abschnitt „Archi
 - **Noch offen aus Phase 5:** „Zuletzt online“ und abschaltbare Lesebestätigungen kommen mit Schritt 6 (Einstellungen und Datenschutz).
 - Gefunden beim Bauen: Die Rückmeldung zu Aktionen darf nicht an der Listenzeile hängen. Wer archiviert, entfernt die Zeile sofort, und ein Ereignis der Zeile käme nie an. Die Meldung liegt jetzt im Store.
 
+## Schritt 5: Suche (erledigt)
+
+Einzelheiten in [messaging.md](../architecture/messaging.md), Abschnitt „Suche“.
+
+- Umgesetzt wie entschieden: serverseitig mit SQLite FTS5, Treffer mit Auszug und Markierung, Sprung zur Nachricht.
+- Entschieden während der Umsetzung: **Archivierte Chats werden mitdurchsucht**, gelöschte Nachrichten und Nachrichten blockierter Personen nie, und nur ab dem Beitritt des Nutzers. Der **Dateiname** zählt zur Suche. Der Suchbegriff wird in Wörter zerlegt und nie roh an den Index gegeben.
+- **Der Verlauf der Suchbegriffe** liegt nur im `sessionStorage` des Tabs (wie die Entwürfe): Was jemand sucht, gehört nicht dauerhaft in den Browser.
+- **Der Index ist reines SQL** (Migration mit `CREATE VIRTUAL TABLE` und Triggern) und kein Teil des EF-Modells. Er bleibt dadurch auch dann aktuell, wenn Daten außerhalb der API geändert werden.
+- Der Sprung aus der Suche lädt bis zu 40 Seiten nach. Weiter zurückliegende Nachrichten sind erreichbar, aber nicht in einem Schritt (Grenze der Seiten-Paginierung, kein „Verlauf um Nachricht laden“).
+- **Phase 10:** Mit Ende-zu-Ende-Verschlüsselung geht die Suche auf den Client über.
+
+## Schritt 6: Einstellungen und Datenschutz (erledigt)
+
+Einzelheiten in [messaging.md](../architecture/messaging.md), Abschnitt „Datenschutz-Einstellungen“.
+
+- Umgesetzt wie im Mockup: Lesebestätigungen und Tippanzeige abschaltbar (Vorgabe an), „Zuletzt online“ nach Profilfreigabe, Einstellungsseite mit Darstellung und Stummen Chats.
+- Entschieden während der Umsetzung: **Beide Schalter wirken in beide Richtungen**, wie bei den Lesebestätigungen im Mockup beschrieben, und der Server setzt sie durch.
+- **Geteilter Lesezeiger** (`LastReadSharedSeq`) statt Berechnung zur Anzeigezeit: So bleiben schon gesendete Bestätigungen bestehen („Bereits gesendete Bestätigungen bleiben bestehen“ laut Mockup). Preis: Beim Wiedereinschalten springt der Zeiger beim nächsten Lesen vor und deckt auch Nachrichten ab, die in der Zwischenzeit gelesen wurden.
+- „Zuletzt online“ **auf den Tag genau**, aus `Device.LastSeenAt` (kein neuer Schreibzugriff je Anfrage). Es erscheint in der Mitgliederliste, nicht im privaten Chat-Kopf.
+- **Push** hat auf der Seite nur einen Hinweis. Der Schalter kommt mit Schritt 7.
+- Gefunden beim Bauen: Die Serveruhr muss auf Mikrosekunden gerundet sein (`MicrosecondTimeProvider`), sonst weicht eine Zeit in der Antwort von der gelesenen ab (ADR-008).
+
+## Schritt 7: Push (erledigt, nur Web)
+
+Einzelheiten in [messaging.md](../architecture/messaging.md), Abschnitt „Push-Mitteilungen (Web Push)“.
+
+- Umgesetzt wie entschieden: Web Push mit VAPID, ohne Drittanbieter, ohne Nachrichtentext, stumme Chats lösen nichts aus. FCM und APNs bleiben bei Desktop und Mobile (zurückgestellt).
+- Entschieden während der Umsetzung: **Das Abonnement gehört zum Gerät.** Abmelden oder Widerrufen löscht es. **Push ist pro Gerät an oder aus**, ohne Schalter am Konto, wie im Mockup („Auf diesem Gerät“).
+- **Zustellung im Hintergrund** über eine Warteschlange, damit Push das Senden nie stört. **Die Adresse des Abonnements wird gegen bekannte Push-Dienste geprüft** (der Server ruft sie selbst auf).
+- **Offenes Fenster, keine Mitteilung:** Ist WeeOo sichtbar, unterdrückt der Service Worker sie, der Chat zeigt die Nachricht schon.
+- **Schlüssel:** `npm run push:keys` legt sie als Benutzergeheimnis an und zeigt nur den öffentlichen. Im Betrieb kommen sie als Umgebungsvariablen (Schritt 8).
+- **Grenze:** Die Bibliothek sendet das ältere VAPID-Format. Safari ist ungeprüft. Die Anzeige einer echten Mitteilung ist von Hand zu prüfen.
+- Gefunden beim Bauen: Der Test-Browser meldet Mitteilungen als „blockiert“, deshalb deckt ein Unit-Test die Zustände „an“ und „aus“ ab.
+
+## Schritt 9: Gesamtprüfung (erledigt)
+
+Der vollständige Bericht mit Bildern steht in [abnahme-phase-6.md](../abnahme-phase-6.md).
+
+- Geprüft mit allen drei Suiten, einem Abnahme-Durchgang mit vier Konten (Bilder in Hell, Dunkel und Handybreite) und einer automatischen Prüfung der Barrierefreiheit (axe, WCAG 2.1 A und AA).
+- **Sieben Befunde, alle behoben** (Kontrast von drei Gruppenfarben, Namen von Listenzeile und Zitat, eine auf dem Handy aus dem Bild laufende Antwort, die dreizeilige Navigation, ein doppelter Fokusrahmen im Suchfeld, eine beim Laden verlorene Nachricht). Zwei davon betreffen das Verhalten: die Gruppenfarben weichen leicht vom Design System ab, und der Verlauf holt nach dem Laden nach.
+- **Bleibt offen:** echte Mitteilung von Hand, Safari, Handprüfung mit Screenreader, Last, Docker. Siehe Bericht.
+
 ## Ergänzung: Betriebsreife (Schritt 8, entschieden am 2026-11-27)
+
+**Zurückgestellt am 2026-11-28.** WeeOo läuft vorerst nur lokal auf dem Entwicklungsrechner. Schritt 8 wird erst gebaut, wenn andere Menschen die App nutzen sollen. Bis dahin bleiben Docker-Dateien (jetzt mit PostgreSQL-Dienst, siehe ADR-008), Virenscan, App-weites Moderationsteam und SECURITY.md offen, und die Gesamtprüfung (Schritt 9) läuft ohne sie.
 
 Vier Punkte, die bisher als „nicht eingeplant“ geführt wurden, sind nötig, sobald andere Menschen als wir die App benutzen. Sie stehen als eigener Schritt am Ende von Phase 6, vor der Gesamtprüfung, damit diese sie mit prüft.
 

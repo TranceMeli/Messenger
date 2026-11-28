@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ChatIcon from '@/components/chat/ChatIcon.vue'
 import ChatInfoPanel from '@/components/chat/ChatInfoPanel.vue'
@@ -10,6 +10,13 @@ import { useChatStore } from '@/stores/chat'
 const chat = useChatStore()
 const route = useRoute()
 const router = useRouter()
+
+const listRef = ref<InstanceType<typeof ChatList> | null>(null)
+/** Aus der Suche: Nummer der Nachricht, zu der der Chat springen soll (?m=…). */
+const focusSeq = computed(() => {
+  const m = Number(route.query.m)
+  return Number.isInteger(m) && m > 0 ? m : null
+})
 
 const conversationId = computed(() =>
   typeof route.params.id === 'string' ? route.params.id : null,
@@ -25,11 +32,23 @@ function onVisibility() {
   chat.setVisible(document.visibilityState !== 'hidden')
 }
 
+/** Strg+K (Mac: Cmd+K) springt ins Suchfeld, wie in vielen Chat-Programmen. */
+function onKeydown(e: KeyboardEvent) {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault()
+    listRef.value?.focusSearch()
+  }
+}
+
 onMounted(() => {
   document.addEventListener('visibilitychange', onVisibility)
+  document.addEventListener('keydown', onKeydown)
   void chat.loadList()
 })
-onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisibility))
+onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', onVisibility)
+  document.removeEventListener('keydown', onKeydown)
+})
 
 // Verliert man den Zugriff auf die geöffnete Unterhaltung (Austritt, Entfernung), geht es zurück zur Liste.
 watch(
@@ -60,14 +79,19 @@ watch(
         :class="conversationId ? 'hidden medium:flex' : 'flex'"
       >
         <h1 class="px-5 pt-4 pb-3 text-2xl font-bold tracking-tight">Chats</h1>
-        <ChatList />
+        <ChatList ref="listRef" />
       </aside>
 
       <main
         class="min-h-0 min-w-0 flex-1 flex-col"
         :class="conversationId ? 'flex' : 'hidden medium:flex'"
       >
-        <ChatPane v-if="conversationId" :key="conversationId" :conversation-id="conversationId" />
+        <ChatPane
+          v-if="conversationId"
+          :key="conversationId"
+          :conversation-id="conversationId"
+          :focus-seq="focusSeq"
+        />
         <div
           v-else
           class="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center text-fg-2"

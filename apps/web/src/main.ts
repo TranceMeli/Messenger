@@ -4,6 +4,7 @@ import { createApp } from 'vue'
 import App from './App.vue'
 import { router } from './router'
 import './style.css'
+import { listenForNotificationClicks } from './lib/push'
 import { useThemeStore } from './stores/theme'
 
 const app = createApp(App)
@@ -14,4 +15,5 @@ app.use(pinia)
 useThemeStore().init()
 
 app.use(router)
+listenForNotificationClicks(router)
 app.mount('#app')

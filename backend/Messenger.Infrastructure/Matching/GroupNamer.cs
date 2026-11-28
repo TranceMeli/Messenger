@@ -2,7 +2,7 @@ using Messenger.Domain.Groups;
 
 namespace Messenger.Infrastructure.Matching;
 
-/// <summary>Erzeugt Namen für automatisch gebildete Gruppen (ADR-003). Admins können sie später umbenennen.</summary>
+/// <summary>Erzeugt Namen für automatisch gebildete Gruppen (ADR-003). Admins können sie umbenennen.</summary>
 internal static class GroupNamer
 {
     /// <param name="sharedInterestNames">Die stärksten gemeinsamen Interessen, wichtigstes zuerst.</param>

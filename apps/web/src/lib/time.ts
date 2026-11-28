@@ -14,3 +14,17 @@ export function formatAgo(iso: string, now: Date = new Date()): string {
   const days = Math.floor(hours / 24)
   return days === 1 ? 'vor 1 Tag' : `vor ${days} Tagen`
 }
+
+/**
+ * „Zuletzt online“ auf den Tag genau: „heute“, „gestern“, „vor 3 Tagen“, ab einer Woche „vor über einer Woche“. Der
+ * Server rundet auf den Tag, damit niemand sekundengenau nachsehen kann, wann jemand da war.
+ */
+export function formatLastSeen(iso: string, now: Date = new Date()): string {
+  const day = parseUtc(iso)
+  const startOf = (d: Date) => Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())
+  const days = Math.round((startOf(now) - startOf(day)) / 86_400_000)
+  if (days <= 0) return 'heute online'
+  if (days === 1) return 'zuletzt gestern online'
+  if (days < 7) return `zuletzt vor ${days} Tagen online`
+  return 'zuletzt vor über einer Woche online'
+}

@@ -1,6 +1,6 @@
 namespace Messenger.Domain.Groups;
 
-/// <summary>Rollen einer Gruppe. Berechtigungen werden in Phase 4 zentral definiert und serverseitig geprüft.</summary>
+/// <summary>Rollen einer Gruppe. Welche Rechte sie geben, steht zentral in <see cref="GroupPermissions"/> und wird auf dem Server geprüft.</summary>
 public enum GroupRole
 {
     Member = 0,

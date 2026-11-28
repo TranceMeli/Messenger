@@ -1,6 +1,7 @@
 using Messenger.Application.Messaging;
 using Messenger.Domain.Messaging;
 using Messenger.Infrastructure.Persistence;
+using Messenger.Infrastructure.Profiles;
 using Microsoft.EntityFrameworkCore;
 
 namespace Messenger.Infrastructure.Messaging;
@@ -9,11 +10,18 @@ namespace Messenger.Infrastructure.Messaging;
 internal sealed class PointerStore(AppDbContext db)
 {
     /// <summary>
-    /// Setzt die Zeiger höchstens nach oben. Ein Lesezeiger zieht den Zustellzeiger mit (was gelesen ist, ist auch angekommen).
-    /// Die Erhöhung geschieht direkt in der Datenbank (<c>max(alt, neu)</c>) und nicht über Lesen und Schreiben: Zwei
-    /// gleichzeitige Aufrufe mit 3 und 5 dürfen nie dazu führen, dass die 3 die 5 überschreibt.
-    /// Liefert, was sich verändert hat, damit der Aufrufer Echtzeit-Ereignisse auslösen kann.
+    /// Setzt die Zeiger eines Nutzers höchstens nach oben und liefert, was sich verändert hat. Damit löst der Aufrufer
+    /// Echtzeit-Ereignisse aus.
     /// </summary>
+    /// <remarks>
+    /// <list type="bullet">
+    /// <item>Ein Lesezeiger zieht den Zustellzeiger mit: Was gelesen ist, ist auch angekommen.</item>
+    /// <item>Die Erhöhung läuft in der Datenbank (<c>max(alt, neu)</c>), nicht über Lesen und Schreiben. Zwei gleichzeitige
+    /// Aufrufe mit 3 und 5 dürfen nie dazu führen, dass die 3 die 5 überschreibt.</item>
+    /// <item>Als „gelesen“ gilt, was andere sehen dürfen (<c>LastReadSharedSeq</c>). Wer Lesebestätigungen abgeschaltet hat,
+    /// bewegt nur den eigenen Zeiger, die anderen erfahren nichts.</item>
+    /// </list>
+    /// </remarks>
     public async Task<PointerChange> AdvanceAsync(Guid userId, Guid conversationId, long? deliveredTo, long? readTo, CancellationToken ct)
     {
         var delivered = deliveredTo ?? 0;
@@ -34,6 +42,13 @@ internal sealed class PointerStore(AppDbContext db)
             await rows.ExecuteUpdateAsync(s => s
                 .SetProperty(m => m.LastReadSeq, m => m.LastReadSeq < read ? read : m.LastReadSeq)
                 .SetProperty(m => m.LastDeliveredSeq, m => m.LastDeliveredSeq < read ? read : m.LastDeliveredSeq), ct);
+
+            // Der geteilte Zeiger folgt nur, solange der Nutzer Lesebestätigungen sendet.
+            if (!(await SettingsService.WithoutReceiptsAsync(db, [userId], ct)).Contains(userId))
+            {
+                await rows.ExecuteUpdateAsync(s => s
+                    .SetProperty(m => m.LastReadSharedSeq, m => m.LastReadSharedSeq < read ? read : m.LastReadSharedSeq), ct);
+            }
         }
 
         if (delivered > 0)
@@ -50,10 +65,10 @@ internal sealed class PointerStore(AppDbContext db)
     {
         var row = await db.ConversationMembers.AsNoTracking()
             .Where(m => m.ConversationId == conversationId && m.UserId == userId)
-            .Select(m => new { m.LastDeliveredSeq, m.LastReadSeq })
+            .Select(m => new { m.LastDeliveredSeq, m.LastReadSharedSeq })
             .FirstOrDefaultAsync(ct);
         var delivered = row?.LastDeliveredSeq ?? 0;
-        var read = row?.LastReadSeq ?? 0;
+        var read = row?.LastReadSharedSeq ?? 0;
         return new PointerChange(delivered, delivered, read, read);
     }
 

@@ -113,7 +113,7 @@ const revealed = ref(false)
     />
     <div class="flex max-w-[80%] min-w-0 flex-col items-end">
       <div
-        class="min-w-0 rounded-[16px_16px_4px_16px] bg-primary-soft px-3 py-2 text-primary-soft-fg shadow-sm"
+        class="max-w-full min-w-0 rounded-[16px_16px_4px_16px] bg-primary-soft px-3 py-2 text-primary-soft-fg shadow-sm"
       >
         <ReplyQuote
           v-if="message.replyTo"
@@ -162,7 +162,7 @@ const revealed = ref(false)
       <div class="flex min-w-0 items-end gap-1">
         <WAvatar v-if="showAvatar" :name="message.senderName" :size="32" />
         <div v-else class="w-8 shrink-0" />
-        <div class="min-w-0 rounded-[16px_16px_16px_4px] bg-surface px-3 py-2 shadow-sm">
+        <div class="max-w-full min-w-0 rounded-[16px_16px_16px_4px] bg-surface px-3 py-2 shadow-sm">
           <p
             v-if="showName"
             class="text-xs font-bold text-fg"

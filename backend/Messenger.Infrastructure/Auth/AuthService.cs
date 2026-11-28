@@ -250,6 +250,8 @@ public sealed class AuthService(
         device.RevokedAt ??= Now;
         await db.SaveChangesAsync(ct);
         await RevokeTokensAsync(device.Id, ct);
+        // Ein abgemeldetes Gerät bekommt keine Mitteilungen mehr.
+        await db.PushSubscriptions.Where(s => s.DeviceId == device.Id).ExecuteDeleteAsync(ct);
     }
 
     private async Task RevokeTokensAsync(Guid deviceId, CancellationToken ct)

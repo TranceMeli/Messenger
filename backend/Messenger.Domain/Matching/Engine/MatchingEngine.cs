@@ -1,9 +1,9 @@
 namespace Messenger.Domain.Matching.Engine;
 
 /// <summary>
-/// Regelbasierte Matching-Engine (Prompt 4.2). Sie kennt weder Datenbank noch Uhrzeit und liefert bei gleicher Eingabe
-/// immer dasselbe Ergebnis. Dadurch lässt sie sich mit Testprofilen und Gruppenkonstellationen gründlich prüfen.
-/// Für das MVP ist bewusst kein Machine Learning im Spiel (Prompt 4.5).
+/// Regelbasierte Matching-Engine. Sie kennt weder Datenbank noch Uhrzeit und liefert bei gleicher Eingabe immer
+/// dasselbe Ergebnis, deshalb lässt sie sich mit Testprofilen gründlich prüfen. Bewusst ohne Machine Learning: Jede
+/// Zuordnung muss sich mit Gründen erklären lassen (ADR-003).
 /// </summary>
 public sealed partial class MatchingEngine(MatchingOptions options, MatchingCatalog catalog)
 {
@@ -64,7 +64,7 @@ public sealed partial class MatchingEngine(MatchingOptions options, MatchingCata
             return null;
         }
 
-        // Eine verlassene Gruppe wird nie erneut zugeordnet (Prompt 2.5).
+        // Wer eine Gruppe verlassen hat, wird ihr nie erneut zugeordnet.
         if (candidate.LeftGroupIds?.Contains(group.GroupId) == true)
         {
             return null;
@@ -151,8 +151,8 @@ public sealed partial class MatchingEngine(MatchingOptions options, MatchingCata
     }
 
     /// <summary>
-    /// Vielfalt gibt es nur in den Modi „Ergänzend“ und „Entdeckung“. Beide brauchen eine gemeinsame Basis, sonst
-    /// wäre es Zufall statt Matching (Prompt 4.1: „ausreichend gemeinsame Anknüpfungspunkte“).
+    /// Vielfalt gibt es nur in den Modi „Ergänzend“ und „Entdeckung“. Beide brauchen eine gemeinsame Basis
+    /// (<c>MinSharedBase</c>), sonst wäre die Zuordnung Zufall statt Matching.
     /// </summary>
     private double? DiversityScore(
         CandidateProfile candidate,

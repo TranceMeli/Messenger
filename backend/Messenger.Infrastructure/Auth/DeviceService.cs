@@ -52,6 +52,8 @@ public sealed class DeviceService(AppDbContext db, TimeProvider time) : IDeviceS
         var now = time.GetUtcNow().UtcDateTime;
         device.RevokedAt ??= now;
         await db.SaveChangesAsync(ct);
+        // Ein abgemeldetes Gerät bekommt keine Mitteilungen mehr.
+        await db.PushSubscriptions.Where(s => s.DeviceId == device.Id).ExecuteDeleteAsync(ct);
         await db.RefreshTokens
             .Where(t => t.DeviceId == device.Id && t.RevokedAt == null)
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, now), ct);

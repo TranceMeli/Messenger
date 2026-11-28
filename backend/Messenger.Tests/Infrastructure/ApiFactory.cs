@@ -1,16 +1,19 @@
+using Messenger.Application.Push;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Messenger.Tests.Infrastructure;
 
 /// <summary>
-/// Startet die echte API gegen eine frische SQLite-Datei pro Factory. Konfiguration läuft über
+/// Startet die echte API gegen eine frische PostgreSQL-Datenbank pro Factory (siehe <see cref="TestDatabase"/>). Konfiguration läuft über
 /// Umgebungsvariablen, weil Program.cs einige Optionen schon beim Start liest. Deshalb laufen die Tests nicht parallel.
 /// </summary>
 public class ApiFactory : WebApplicationFactory<Program>
 {
-    private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"weeoo-test-{Guid.NewGuid():N}.db");
+    private readonly string _connectionString;
+    private readonly string _databaseName;
 
     /// <summary>Eigener Medienordner je Factory, damit Tests sich keine Dateien teilen und nichts im Projekt liegen bleibt.</summary>
     public string MediaPath { get; } = Path.Combine(Path.GetTempPath(), $"weeoo-media-{Guid.NewGuid():N}");
@@ -26,6 +29,7 @@ public class ApiFactory : WebApplicationFactory<Program>
     protected ApiFactory(int authPermitLimit)
     {
         _authPermitLimit = authPermitLimit;
+        _connectionString = TestDatabase.Create(out _databaseName);
         ApplyEnvironment();
     }
 
@@ -36,13 +40,16 @@ public class ApiFactory : WebApplicationFactory<Program>
     public void ApplyEnvironment()
     {
         Set("Jwt__SigningKey", "TEST-signing-key-for-integration-tests-0123456789");
-        Set("ConnectionStrings__Default", $"Data Source={_dbPath}");
+        Set("ConnectionStrings__Postgres", _connectionString);
         Set("Database__MigrateOnStartup", "true");
         Set("Media__RootPath", MediaPath);
         // Die Tests rufen den Matching-Lauf selbst auf. Ein Job im Hintergrund würde ihre Daten unbemerkt verändern.
         Set("Matching__JobEnabled", "false");
         Set("Groups__JobEnabled", "false");
         Set("Https__RedirectEnabled", "false");
+        // Web Push mit frisch erzeugten Schlüsseln. Verschickt wird nie wirklich, siehe RecordingPushSender.
+        Set("Push__PublicKey", TestPushKeys.PublicKey);
+        Set("Push__PrivateKey", TestPushKeys.PrivateKey);
         Set("Auth__CookieSecure", "false");
         Set("Auth__AllowedOrigins__0", "http://localhost:5173");
         Set("RateLimiting__AuthPermitLimit", _authPermitLimit.ToString());
@@ -50,7 +57,25 @@ public class ApiFactory : WebApplicationFactory<Program>
 
     private static void Set(string key, string value) => Environment.SetEnvironmentVariable(key, value);
 
-    protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.UseEnvironment("Testing");
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.UseEnvironment("Testing");
+        builder.ConfigureServices(services =>
+        {
+            services.RemoveAll<IPushSender>();
+            services.AddSingleton<RecordingPushSender>();
+            services.AddSingleton<IPushSender>(sp => sp.GetRequiredService<RecordingPushSender>());
+        });
+    }
+
+    /// <summary>Die VAPID-Schlüssel der Tests, einmal je Lauf erzeugt.</summary>
+    public static (string PublicKey, string PrivateKey) TestPushKeys { get; } = NewKeys();
+
+    private static (string, string) NewKeys()
+    {
+        var keys = WebPush.VapidHelper.GenerateVapidKeys();
+        return (keys.PublicKey, keys.PrivateKey);
+    }
 
     protected override void Dispose(bool disposing)
     {
@@ -60,10 +85,9 @@ public class ApiFactory : WebApplicationFactory<Program>
             return;
         }
 
-        SqliteConnection.ClearAllPools();
+        TestDatabase.Drop(_databaseName);
         try
         {
-            File.Delete(_dbPath);
             if (Directory.Exists(MediaPath))
             {
                 Directory.Delete(MediaPath, recursive: true);

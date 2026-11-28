@@ -1,0 +1,86 @@
+{
+  "datum": "2026-11-28T15:44:12.754Z",
+  "schritte": [
+    {
+      "id": "chat-antwort",
+      "titel": "Antworten mit Zitat über die Oberfläche",
+      "ok": true
+    },
+    {
+      "id": "chat-bearbeiten",
+      "titel": "Eigene Nachricht bearbeiten (Vermerk „bearbeitet“)",
+      "ok": true
+    },
+    {
+      "id": "chat-inhalt",
+      "titel": "Chat zeigt Text, Zitat, Reaktionen, Gelöscht-Platzhalter und Bild",
+      "ok": true
+    },
+    {
+      "id": "chat-bildansicht",
+      "titel": "Bildansicht öffnet und schließt mit Escape",
+      "ok": true
+    },
+    {
+      "id": "suche",
+      "titel": "Suche mit Strg+K findet die Nachricht und springt zu ihr",
+      "ok": true
+    },
+    {
+      "id": "liste",
+      "titel": "Liste zeigt „Angeheftet“ und den Eintrag „Archiviert“",
+      "ok": true
+    },
+    {
+      "id": "einstellungen",
+      "titel": "Einstellungsseite zeigt Datenschutz, Darstellung und Push-Zustand",
+      "ok": true
+    },
+    {
+      "id": "tastatur",
+      "titel": "Schalter der Einstellungen sind per Tab erreichbar und mit der Leertaste bedienbar",
+      "ok": true
+    },
+    {
+      "id": "zuletzt-online",
+      "titel": "Mitgliederliste zeigt „Zuletzt online“ nur für das freigebende Mitglied",
+      "ok": true
+    },
+    {
+      "id": "mobil-11-liste-mobil",
+      "titel": "Chat-Liste (Handy): kein waagerechtes Scrollen",
+      "ok": true
+    },
+    {
+      "id": "mobil-12-chat-mobil",
+      "titel": "Chat (Handy): kein waagerechtes Scrollen",
+      "ok": true
+    },
+    {
+      "id": "mobil-13-einstellungen-mobil",
+      "titel": "Einstellungen (Handy): kein waagerechtes Scrollen",
+      "ok": true
+    },
+    {
+      "id": "mobil-zitat",
+      "titel": "Chat (Handy): Nachricht mit Zitat bleibt innerhalb des Bildschirms",
+      "ok": true
+    }
+  ],
+  "barrierefreiheit": [],
+  "bilder": [
+    "01-chat-hell.png",
+    "02-bildansicht.png",
+    "03-suche-treffer.png",
+    "04-liste-hell.png",
+    "05-einstellungen-hell.png",
+    "06-gruppe-mitglieder-hell.png",
+    "07-chat-dunkel.png",
+    "08-liste-dunkel.png",
+    "09-einstellungen-dunkel.png",
+    "10-gruppe-dunkel.png",
+    "11-liste-mobil.png",
+    "12-chat-mobil.png",
+    "13-einstellungen-mobil.png"
+  ]
+}

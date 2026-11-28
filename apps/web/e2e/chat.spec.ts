@@ -6,7 +6,8 @@ const INTEREST_IDS = [2, 4, 5]
 
 /** Legt Screenshots für die Sichtprüfung ab, wenn CHAT_SHOTS gesetzt ist. */
 async function shot(page: Page, name: string) {
-  if (process.env.CHAT_SHOTS) await page.screenshot({ path: `${process.env.CHAT_SHOTS}/${name}.png` })
+  if (process.env.CHAT_SHOTS)
+    await page.screenshot({ path: `${process.env.CHAT_SHOTS}/${name}.png` })
 }
 
 const composer = (page: Page) => page.getByTestId('composer')
@@ -19,6 +20,8 @@ test('Chat: Echtzeit, Status, Tippen, Ungelesen, Fehler beim Senden, blockierte 
   browser,
   request,
 }) => {
+  // Ein langer Ablauf mit mehreren Browsern: Mit PostgreSQL reicht das Standardlimit von 30 Sekunden nicht immer.
+  test.setTimeout(90_000)
   const anna = await createWaitingAccount(request, 'anna', INTEREST_IDS)
   const bea = await createWaitingAccount(request, 'bea', INTEREST_IDS)
   const carl = await createWaitingAccount(request, 'carl', INTEREST_IDS)
@@ -32,7 +35,9 @@ test('Chat: Echtzeit, Status, Tippen, Ungelesen, Fehler beim Senden, blockierte 
   try {
     // 1. Die Gruppe entsteht automatisch. Anna öffnet ihren Chat: leer, mit freundlicher Aufforderung.
     await a.page.goto('/chats')
-    await expect(a.page.getByTestId('no-chat-selected')).toBeVisible({ timeout: 25_000 }).catch(() => {})
+    await expect(a.page.getByTestId('no-chat-selected'))
+      .toBeVisible({ timeout: 25_000 })
+      .catch(() => {})
     const row = a.page.getByTestId('chats-view').getByRole('link').first()
     await expect(row).toBeVisible({ timeout: 25_000 })
     await row.click()
@@ -101,16 +106,28 @@ test('Chat: Echtzeit, Status, Tippen, Ungelesen, Fehler beim Senden, blockierte 
     blocked = false
     await a.page.getByTestId('retry').click()
     await expect(a.page.getByTestId('local-failed')).toHaveCount(0)
-    await expect(b.page.getByTestId('message-list').getByText('Diese Nachricht scheitert zuerst')).toHaveCount(1)
+    await expect(
+      b.page.getByTestId('message-list').getByText('Diese Nachricht scheitert zuerst'),
+    ).toHaveCount(1)
     await a.page.unroute('**/api/conversations/*/messages')
 
     // 7. Blockiert: Anna blockiert Dora. Doras Nachricht erscheint bei Anna eingeklappt, nicht bei Bea.
     const dora2 = await signInAs(browser, dora.email)
     await dora2.page.goto(chatUrl)
-    await expect(dora2.page.getByTestId('message-list').getByText('Diese Nachricht scheitert zuerst')).toBeVisible()
-    const members = (await (await request.get(`/api/groups/mine`, { headers: anna.headers })).json()) as { id: string }[]
-    const doraId = ((await (await request.get('/api/profile/me', { headers: dora.headers })).json()) as { userId: string }).userId
-    expect((await request.put(`/api/blocks/${doraId}`, { headers: anna.headers })).status()).toBe(204)
+    await expect(
+      dora2.page.getByTestId('message-list').getByText('Diese Nachricht scheitert zuerst'),
+    ).toBeVisible()
+    const members = (await (
+      await request.get(`/api/groups/mine`, { headers: anna.headers })
+    ).json()) as { id: string }[]
+    const doraId = (
+      (await (await request.get('/api/profile/me', { headers: dora.headers })).json()) as {
+        userId: string
+      }
+    ).userId
+    expect((await request.put(`/api/blocks/${doraId}`, { headers: anna.headers })).status()).toBe(
+      204,
+    )
     expect(members.length).toBe(1)
     // Anna lädt die Blockliste beim nächsten Verbinden. Ein Neuladen genügt hier.
     await a.page.reload()
@@ -125,7 +142,9 @@ test('Chat: Echtzeit, Status, Tippen, Ungelesen, Fehler beim Senden, blockierte 
 
     // 8. Zugriff weg: Carl verlässt die Gruppe über die API. Sein offener Chat verschwindet, er landet in der Liste.
     const groupId = members[0]!.id
-    expect((await request.post(`/api/groups/${groupId}/leave`, { headers: carl.headers })).status()).toBe(204)
+    expect(
+      (await request.post(`/api/groups/${groupId}/leave`, { headers: carl.headers })).status(),
+    ).toBe(204)
     await expect(c.page).toHaveURL(/\/chats$/)
     await expect(c.page.getByTestId('empty-list')).toBeVisible()
 

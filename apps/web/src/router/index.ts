@@ -43,6 +43,12 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
         meta: { requiresAuth: true, title: 'Profil' },
       },
       {
+        path: '/settings',
+        name: 'settings',
+        component: () => import('@/views/SettingsView.vue'),
+        meta: { requiresAuth: true, title: 'Einstellungen' },
+      },
+      {
         path: '/matching',
         name: 'matching-settings',
         component: () => import('@/views/MatchingSettingsView.vue'),

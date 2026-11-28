@@ -2,11 +2,15 @@ using Messenger.Application.Auth;
 using Messenger.Application.Catalog;
 using Messenger.Application.Groups;
 using Messenger.Application.Matching;
+using Messenger.Application.Search;
+using Messenger.Infrastructure.Search;
 using Messenger.Application.Media;
 using Messenger.Infrastructure.Media;
 using Messenger.Application.Messaging;
 using Messenger.Infrastructure.Messaging;
 using Messenger.Application.Profiles;
+using Messenger.Application.Push;
+using Messenger.Infrastructure.Push;
 using Messenger.Application.Safety;
 using Messenger.Infrastructure.Safety;
 using Messenger.Domain.Matching.Engine;
@@ -20,12 +24,14 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Messenger.Infrastructure;
 
 public static class DependencyInjection
 {
     public const string MatchingSection = "Matching";
+    public const string ConnectionName = "Postgres";
 
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
@@ -35,9 +41,16 @@ public static class DependencyInjection
                 "Jwt:SigningKey muss mindestens 32 Zeichen lang sein (per Umgebungsvariable Jwt__SigningKey setzen).")
             .ValidateOnStart();
 
-        var connectionString = configuration.GetConnectionString("Default")
-                               ?? "Data Source=weeoo.db";
-        services.AddDbContext<AppDbContext>(o => o.UseSqlite(connectionString));
+        // Das Passwort gehört nie ins Repository: lokal in die Benutzergeheimnisse (dotnet user-secrets), im Betrieb in die
+        // Umgebungsvariable ConnectionStrings__Postgres (ADR-008).
+        var connectionString = configuration.GetConnectionString(ConnectionName);
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            throw new InvalidOperationException(
+                $"Die Datenbankverbindung fehlt. Setze ConnectionStrings:{ConnectionName} (lokal: dotnet user-secrets set \"ConnectionStrings:{ConnectionName}\" \"Host=localhost;Database=weeoo;Username=postgres;Password=…\", im Betrieb: Umgebungsvariable ConnectionStrings__{ConnectionName}).");
+        }
+
+        services.AddDbContext<AppDbContext>(o => o.UseNpgsql(connectionString));
 
         services.AddIdentityCore<ApplicationUser>(o =>
             {
@@ -53,11 +66,19 @@ public static class DependencyInjection
             })
             .AddEntityFrameworkStores<AppDbContext>();
 
-        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton<TimeProvider>(new MicrosecondTimeProvider());
         services.AddScoped<ITokenService, TokenService>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IDeviceService, DeviceService>();
         services.AddScoped<IProfileService, ProfileService>();
+        services.AddScoped<ISettingsService, SettingsService>();
+
+        services.Configure<PushOptions>(configuration.GetSection(PushOptions.SectionName));
+        services.AddSingleton<PushQueue>();
+        services.AddSingleton<IPushQueue>(sp => sp.GetRequiredService<PushQueue>());
+        services.TryAddSingleton<IPushSender, WebPushSender>();
+        services.AddHostedService<PushDeliveryService>();
+        services.AddScoped<IPushService, PushService>();
         services.AddScoped<ICatalogService, CatalogService>();
         services.AddScoped<IMatchingProfileService, MatchingProfileService>();
         services.AddScoped<DevelopmentSeeder>();
@@ -93,6 +114,7 @@ public static class DependencyInjection
         services.AddScoped<IConversationAuthorizer, ConversationAuthorizer>();
         services.AddScoped<IConversationProvisioner, ConversationProvisioner>();
         services.AddScoped<IMessageService, MessageService>();
+        services.AddScoped<ISearchService, SearchService>();
         services.AddOptions<MediaOptions>().Bind(configuration.GetSection(MediaOptions.SectionName))
             .Validate(o => o.MaxBytes is >= 1024 and <= 100L * 1024 * 1024, "Media:MaxBytes muss zwischen 1 KB und 100 MB liegen.")
             .Validate(o => o.ThumbnailPixels is >= 32 and <= 4096, "Media:ThumbnailPixels muss zwischen 32 und 4096 liegen.")

@@ -364,7 +364,9 @@ describe('ConversationRow', () => {
     const wrapper = await mountRow(conversation({ unreadCount: 3, lastMessage: last }))
 
     expect(wrapper.get('[data-testid="unread-badge"]').text()).toBe('3')
-    expect(wrapper.get('a').attributes('aria-label')).toContain('3 ungelesen')
+    // Der Name der Zeile besteht aus ihrem sichtbaren Text, die Zahl hat ihr Wort dabei.
+    expect(wrapper.get('a').attributes('aria-label')).toBeUndefined()
+    expect(wrapper.get('a').text()).toContain('ungelesen')
   })
 
   it('prefixes the sender in groups but not in private chats', async () => {
@@ -382,7 +384,7 @@ describe('ConversationRow', () => {
     )
 
     expect(wrapper.find('[aria-label="Stummgeschaltet"]').exists()).toBe(true)
-    expect(wrapper.get('a').attributes('aria-label')).toContain('stummgeschaltet')
+    expect(wrapper.get('a').attributes('aria-label')).toBeUndefined()
   })
 
   it('marks quiet groups with text', async () => {

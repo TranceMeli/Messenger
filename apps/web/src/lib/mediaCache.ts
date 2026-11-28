@@ -1,12 +1,12 @@
 import { api } from '@/services/api'
 
 /**
- * Geschützte Dateien lassen sich nicht einfach in `<img src>` einbinden, denn der Browser sendet dabei keinen
- * Anmelde-Header. Darum lädt die App sie mit Anmeldung und zeigt sie über eine temporäre Adresse im Speicher. Das hält
- * den Zugriff immer an die Anmeldung gebunden: Es gibt keinen Link, den man weitergeben könnte.
+ * Lädt geschützte Dateien (Bilder, Anhänge) mit Anmeldung und zeigt sie über eine temporäre Adresse im Speicher.
  *
- * Geladene Dateien bleiben in einem kleinen Zwischenspeicher (neueste zuerst), damit ein Bild beim Scrollen nicht
- * jedes Mal neu geladen wird. Zu alte Einträge werden freigegeben.
+ * - **Warum:** `<img src>` sendet keinen Anmelde-Header. Der Zugriff bleibt so immer an die Anmeldung gebunden, es gibt
+ *   keinen Link, den man weitergeben könnte.
+ * - **Zwischenspeicher:** Die neuesten Dateien bleiben im Speicher, damit ein Bild beim Scrollen nicht jedes Mal neu
+ *   geladen wird. Zu alte Einträge werden freigegeben.
  */
 const MAX_ENTRIES = 60
 const cache = new Map<string, Promise<string>>()

@@ -163,7 +163,7 @@ public sealed class MatchingRunService(
         {
             var userId = proposal.MemberIds[index];
             var candidate = data.Candidates.First(c => c.Profile.UserId == userId).Profile;
-            // Wer am längsten gewartet hat, verwaltet die Gruppe, bis in Phase 4 Rollen vergeben werden können.
+            // Wer am längsten gewartet hat, wird Admin der neuen Gruppe und kann Rollen weitergeben.
             var role = index == 0 ? GroupRole.Admin : GroupRole.Member;
             AddMember(group.Id, candidate, proposal.MemberScores[userId], role, now);
         }

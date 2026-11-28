@@ -4,7 +4,7 @@ namespace Messenger.Application.Groups.Dtos;
 /// <param name="Role">Rolle des Nutzers in dieser Gruppe.</param>
 /// <param name="Interests">Namen der Interessen, die die Gruppe prägen.</param>
 /// <param name="SeeksMembers">Die Gruppe ist klein geworden (z. B. nach Austritten) und wird beim Matching zuerst aufgefüllt.</param>
-/// <param name="Reasons">Warum der Nutzer dieser Gruppe zugeordnet wurde (Prompt 4.4).</param>
+/// <param name="Reasons">Warum der Nutzer dieser Gruppe zugeordnet wurde, als Codes mit Details (siehe <c>MatchReason</c>).</param>
 public sealed record GroupSummaryDto(
     Guid Id,
     string Name,

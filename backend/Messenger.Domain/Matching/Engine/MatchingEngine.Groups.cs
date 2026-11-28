@@ -5,7 +5,7 @@ public sealed partial class MatchingEngine
 {
     /// <summary>
     /// Bewertet die ganze Gruppe: Passen die Mitglieder zusammen, deckt sie verschiedene Themen ab, stimmt die Größe?
-    /// Die Werte zeigen auch, ob eine bestehende Gruppe weiterhin sinnvoll zusammengesetzt ist (Prompt 5.3).
+    /// Die Werte zeigen auch, ob eine bestehende Gruppe nach Ein- und Austritten noch sinnvoll zusammengesetzt ist.
     /// </summary>
     public GroupAssessment Assess(GroupProfile group)
     {

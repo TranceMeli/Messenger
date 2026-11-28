@@ -98,7 +98,7 @@ export function quoteText(body: string, max = 140): string {
   return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat
 }
 
-/** Das Zitat für eine Antwort auf diese Nachricht, wie der Server es später liefern wird. */
+/** Das Zitat für eine Antwort auf diese Nachricht, in der Form, die auch der Server liefert. */
 export function quoteOf(message: ChatMessageDto): ReplyPreview {
   // Ohne Text zitiert eine Nachricht mit Datei diese, wie es auch der Server tut.
   const fallback =

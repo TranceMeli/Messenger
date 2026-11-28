@@ -1,8 +1,10 @@
 using System.Collections.Concurrent;
 using Messenger.Application.Messaging;
+using Messenger.Application.Push;
 using Messenger.Domain.Groups;
 using Messenger.Domain.Messaging;
 using Messenger.Infrastructure.Persistence;
+using Messenger.Infrastructure.Profiles;
 using Microsoft.EntityFrameworkCore;
 
 namespace Messenger.Infrastructure.Messaging;
@@ -11,6 +13,7 @@ public sealed class ChatEvents(
     AppDbContext db,
     IConversationAuthorizer authorizer,
     IRealtimeSender sender,
+    IPushQueue push,
     TimeProvider time) : IChatEvents
 {
     /// <summary>Mindestabstand zwischen zwei weitergegebenen „tippt“-Hinweisen derselben Person in derselben Unterhaltung.</summary>
@@ -53,6 +56,9 @@ public sealed class ChatEvents(
         await sender.SendAsync(audience, "MessageCreated",
             new MessageCreatedEvent(conversationId, message.Id, message.Seq, message.SenderId, name, message.Body, message.CreatedAt,
                 message.ReplyToMessageId, hasAttachment), ct);
+
+        // Mitteilungen für Geräte, die nicht offen sind. Sie laufen im Hintergrund und stören das Senden nie.
+        push.Enqueue(new PushJob(conversationId, message.Id, message.SenderId));
     }
 
     public async Task MessageEditedAsync(Guid conversationId, Message message, CancellationToken ct)
@@ -182,6 +188,12 @@ public sealed class ChatEvents(
             return false;
         }
 
+        // Wer keine Tippanzeige sendet, sendet keine. Der Server entscheidet, nicht die Oberfläche.
+        if ((await SettingsService.WithoutTypingAsync(db, [userId], ct)).Contains(userId))
+        {
+            return false;
+        }
+
         var now = time.GetUtcNow().UtcDateTime;
         var key = (userId, conversationId);
         if (LastTyping.TryGetValue(key, out var last) && now - last < TypingInterval)
@@ -197,7 +209,9 @@ public sealed class ChatEvents(
 
         var audience = await AudienceAsync(conversation, ct);
         var blockedTheTyper = await db.UserBlocks.AsNoTracking().Where(b => b.BlockedUserId == userId).Select(b => b.BlockerId).ToListAsync(ct);
-        var targets = audience.Where(u => u != userId && !blockedTheTyper.Contains(u)).ToList();
+        // Wer selbst keine Tippanzeige sendet, sieht auch keine fremde.
+        var withoutTyping = await SettingsService.WithoutTypingAsync(db, audience, ct);
+        var targets = audience.Where(u => u != userId && !blockedTheTyper.Contains(u) && !withoutTyping.Contains(u)).ToList();
         if (targets.Count == 0)
         {
             return true;

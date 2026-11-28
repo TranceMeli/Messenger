@@ -41,14 +41,6 @@ const preview = computed(() => {
   if (last.value.isMine) return `Du: ${text}`
   return isGroup.value ? `${last.value.senderName}: ${text}` : text
 })
-
-const label = computed(() => {
-  const parts = [props.conversation.title]
-  if (unread.value > 0) parts.push(`${unread.value} ungelesen`)
-  if (props.conversation.isMuted) parts.push('stummgeschaltet')
-  if (props.conversation.isQuiet) parts.push('ruhig')
-  return parts.join(', ')
-})
 </script>
 
 <template>
@@ -59,7 +51,6 @@ const label = computed(() => {
       class="flex min-h-[68px] items-center gap-3 border-l-4 px-4 py-2.5 transition-colors hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none"
       :class="active ? 'border-primary bg-primary-soft' : 'border-transparent'"
       :aria-current="active ? 'page' : undefined"
-      :aria-label="label"
       :data-testid="`conversation-${conversation.id}`"
     >
       <WAvatar
@@ -135,6 +126,8 @@ const label = computed(() => {
             >
               {{ unread }}
             </span>
+            <!-- Der Name der Zeile entsteht aus ihrem sichtbaren Text (WCAG 2.5.3): Die Zahl bekommt ihr Wort dazu. -->
+            <span v-if="unread > 0" class="sr-only">ungelesen</span>
           </span>
         </div>
       </div>

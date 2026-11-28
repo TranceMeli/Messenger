@@ -16,8 +16,8 @@ public sealed record GroupDetailDto(
     IReadOnlyList<GroupMemberDto> Members);
 
 /// <summary>
-/// Ein Mitglied, wie andere Mitglieder es sehen. Bio sowie Sprache und Zeitzone erscheinen nur, wenn das Mitglied
-/// sie in seinem Profil freigegeben hat (Prompt 3.3). Die E-Mail-Adresse wird nie ausgeliefert.
+/// Ein Mitglied, wie andere Mitglieder es sehen. Bio, Sprache, Zeitzone und „Zuletzt online“ erscheinen nur, wenn das
+/// Mitglied sie im Profil freigegeben hat. Die E-Mail-Adresse wird nie ausgeliefert.
 /// </summary>
 public sealed record GroupMemberDto(
     Guid UserId,
@@ -27,4 +27,5 @@ public sealed record GroupMemberDto(
     bool IsMe,
     string? Bio,
     string? Language,
-    string? TimeZone);
+    string? TimeZone,
+    DateTime? LastSeenDay = null);

@@ -18,7 +18,7 @@ import ReactionsDialog from './ReactionsDialog.vue'
 import ReceiptsDialog from './ReceiptsDialog.vue'
 import TypingIndicator from './TypingIndicator.vue'
 
-const props = defineProps<{ conversationId: string }>()
+const props = defineProps<{ conversationId: string; focusSeq?: number | null }>()
 const chat = useChatStore()
 const auth = useAuthStore()
 const meId = computed(() => auth.user?.id ?? '')
@@ -125,12 +125,12 @@ async function react(seq: number, emoji: string) {
 }
 
 /** Springt zur Originalnachricht. Liegt sie weiter oben, wird erst nachgeladen, aber nicht endlos. */
-async function jumpTo(seq: number) {
+async function jumpTo(seq: number, maxPages = 10) {
   let pages = 0
   while (
     !thread.value.messages.some((m) => m.seq === seq) &&
     thread.value.hasMoreOlder &&
-    pages++ < 10
+    pages++ < maxPages
   )
     await chat.loadOlder(props.conversationId)
   await nextTick()
@@ -192,6 +192,16 @@ const subtitle = computed(() => {
     ? `Gemeinsame Gruppe: ${summary.value.sharedGroupName}`
     : 'Privater Chat'
 })
+
+// Treffer aus der Suche: Sobald der Verlauf geladen ist, geht es zur Nachricht (auch bei einem zweiten Treffer im
+// selben Chat). Aus der Suche darf es weiter zurückgehen als beim Tippen auf ein Zitat.
+watch(
+  () => [props.focusSeq, thread.value.loaded] as const,
+  ([seq, loaded]) => {
+    if (seq && loaded) void jumpTo(seq, 40)
+  },
+  { immediate: true },
+)
 
 // Öffnen und Schließen: Der Store lädt den Verlauf und markiert als gelesen, sobald man ihn sieht.
 watch(

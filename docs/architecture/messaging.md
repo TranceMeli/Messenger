@@ -7,7 +7,7 @@ Grundlage für den Chat (Phase 5). Stand: Datenmodell, Zugriffsprüfung, Senden,
 | Tabelle | Inhalt |
 |---|---|
 | `Conversations` | Typ `Group` oder `Direct`, bei Gruppen die `GroupId`, bei privaten Chats zwei sortierte Personen (`UserAId < UserBId`), `LastSeq`, `LastMessageAt` |
-| `ConversationMembers` | Pro Nutzer `LastDeliveredSeq`, `LastReadSeq`, `IsMuted` (nur privat). Entsteht bei Bedarf und gibt kein Recht |
+| `ConversationMembers` | Pro Nutzer `LastDeliveredSeq`, `LastReadSeq`, `LastReadSharedSeq` (was andere als gelesen sehen, siehe „Datenschutz-Einstellungen“), `IsMuted` (nur privat). Entsteht bei Bedarf und gibt kein Recht |
 | `Messages` | `Seq` (fortlaufend je Unterhaltung), `ClientMessageId`, `SenderId`, `Body` (höchstens 4000 Zeichen), `CreatedAt` |
 
 Die Datenbank erzwingt:
@@ -250,6 +250,80 @@ Phase 6, Schritt 4 ([ADR-007](../decisions/ADR-007-phase-6-chat-funktionen.md)).
 - **Rückmeldung.** Archivieren zeigt „Chat archiviert“ mit „Rückgängig“, alles andere eine kurze Meldung (`role="status"`). Die Meldung liegt im Store, nicht an der Zeile, weil die Zeile beim Archivieren sofort aus der Liste verschwindet.
 
 **Emoji-Knopf.** Neben der Büroklammer öffnet er eine Auswahl mit vier Kategorien und rund 70 Zeichen, jedes mit deutschem Namen. Ein Tipp fügt das Zeichen am Cursor ein (eine Auswahl wird ersetzt), die Auswahl bleibt für weitere offen, Esc schließt und gibt den Fokus ans Textfeld zurück. Pfeiltasten bewegen sich im Raster. Bewusst ohne Zusatzpaket und ohne Suche. Alles andere geht über die Emoji-Tastatur des Systems.
+
+## Suche
+
+Phase 6, Schritt 5 ([ADR-007](../decisions/ADR-007-phase-6-chat-funktionen.md)). Die Suche läuft auf dem Server, weil der Client nur einen Teil des Verlaufs kennt.
+
+**Index.** `MessageSearch` ist eine PostgreSQL-Tabelle mit einer Zeile je nicht gelöschter Nachricht: `MessageId` (Fremdschlüssel mit `ON DELETE CASCADE`), `ConversationId` und `Document`, ein `tsvector` aus Text und Dateiname (der Name einer angehängten Datei zählt zur Suche) mit GIN-Index. Die Textsuch-Konfiguration `weeoo` (Kopie von `simple` mit dem Wörterbuch `unaccent`) macht Groß-/Kleinschreibung und Akzente egal („cafe“ findet „Café“), in Index, Anfrage und Auszug gleichermaßen. Sie **stemmt bewusst nicht**: Mit Wortanfängen als Suchbegriff verhält sich Stemming unvorhersehbar. Der Index ist reines SQL (Migration `MessageSearch`), nicht Teil des EF-Modells.
+
+- **Trigger halten ihn aktuell.** Neue Nachricht: Zeile dazu. Bearbeiten oder Löschen: alte Zeile weg, bei einer nicht gelöschten Nachricht eine neue. Datei angehängt: Dateiname in die Zeile. **Gelöschte Nachrichten haben keine Zeile**, ihr Text (leer) und ihr Dateiname sind aus dem Index verschwunden. Die Migration baut den Index aus dem Bestand.
+- **Der Index kennt keine Rechte.** Wer was sehen darf, entscheidet `SearchService` bei jeder Anfrage selbst.
+
+**Endpunkt.** `GET /api/search?q=…&type=all|groups|direct&limit=30` (höchstens 50). Antwort: `chats` (Namen von Gruppen und Personen, höchstens 10), `messages` (mit Auszug in Stücken `{ text, match }`, Dateiname, Absender, Chat, `seq`, `isArchived`) und `hasMore`. Pro Nutzer begrenzt (Richtlinie „search“, Standard 60 pro 60 Sekunden).
+
+**Eingabe.** Der Begriff wird nie roh an den Index gegeben. Er wird in Wörter aus Buchstaben und Ziffern zerlegt, Wörter unter zwei Zeichen fallen weg, es zählen höchstens acht. Jedes Wort bekommt `:*` (Wortanfang) und die Wörter werden mit `&` verbunden, alle müssen vorkommen. Weil nur Buchstaben und Ziffern durchkommen, sind Anführungszeichen, Klammern, `|`, `!` und Doppelpunkte Text und nie ein Befehl der Abfragesprache (`to_tsquery`). Ohne verwertbares Wort, über 100 Zeichen, unbekannter Filter oder falsches Limit gibt es 400.
+
+**Wer was findet.** Nur Unterhaltungen, die der Nutzer noch sieht (aktives Mitglied oder Teilnehmer eines privaten Chats). Dazu:
+
+- Nachrichten **ab seinem Beitritt** (`GroupMember.JoinedAt`), nicht davor.
+- **Keine gelöschten** Nachrichten und **keine von Personen, die er blockiert hat**.
+- **Archivierte Chats werden mitdurchsucht** und im Treffer als „Archiviert“ gezeigt.
+- Wer eine Gruppe verlassen hat, findet ihre Nachrichten nicht mehr.
+
+Der Index liefert höchstens 200 Kandidaten, geordnet nach `ts_rank` und dann nach Datum (neuere zuerst). Der Auszug kommt von `ts_headline` und markiert Treffer mit Steuerzeichen, die der Dienst in Stücke `{ text, match }` übersetzt. Erst danach werden Sichtbarkeit und Blockaden gefiltert, deshalb ist `hasMore` auch dann gesetzt, wenn die Kandidaten voll waren. Wer sehr viele Treffer hat, bekommt den Hinweis auf einen genaueren Begriff.
+
+**Oberfläche.** Das Suchfeld sitzt über den Filtern der Chat-Liste, Strg+K (Mac: Cmd+K) springt hinein. Die Filter „Gruppen“ und „Privat“ gelten auch für die Suche. Bei leerem Feld erscheint der Verlauf der letzten sechs Begriffe, **nur im `sessionStorage`** dieses Tabs und beim Abmelden gelöscht, einzeln entfernbar. Eingaben werden 300 ms gebündelt, eine ältere Antwort überschreibt nie eine neuere, und eine laufende Anfrage wird abgebrochen. Treffer werden als Stücke mit `<mark>` gezeigt, nie als HTML (Nachrichtentext wird nie als Markup eingesetzt).
+
+**Sprung zur Nachricht.** Ein Treffer führt nach `/chat/{id}?m={seq}`. `ChatPane` lädt dann den Verlauf nach (bis zu 40 Seiten à 50 Nachrichten) und scrollt zur Nachricht, die kurz hervorgehoben wird. Liegt sie weiter zurück oder ist inzwischen gelöscht, steht dort „Die Nachricht ist nicht mehr verfügbar.“
+
+**Grenzen.** Es gibt keine Suche nach Personen außerhalb der eigenen Chats, keine Filter nach Datum oder Person und keine Suche im Text einer Antwort-Vorschau. Mit der Ende-zu-Ende-Verschlüsselung (Phase 10) muss die Suche auf den Client wandern, der Server sieht dann keinen Text mehr.
+
+## Datenschutz-Einstellungen
+
+Phase 6, Schritt 6 ([ADR-007](../decisions/ADR-007-phase-6-chat-funktionen.md)). Die Einstellungen liegen in `UserSettings` (eine Zeile je Nutzer, entsteht bei Bedarf, ohne Zeile gilt alles „an“) und werden **immer vom Server durchgesetzt**. Die Oberfläche spart sich nur unnötige Anfragen.
+
+- `GET /api/settings` und `PUT /api/settings` mit `{ sendReadReceipts, sendTyping }`. Jeder sieht und ändert nur die eigenen, und sie werden nie an andere ausgeliefert.
+
+**Lesebestätigungen** wirken **in beide Richtungen**:
+
+- Wer sie abschaltet, bewegt weiter seinen eigenen Lesezeiger (`LastReadSeq`, daraus kommt sein Ungelesen-Zähler), aber nicht den **geteilten** Zeiger `LastReadSharedSeq`. Andere sehen nur den geteilten. So bleiben bereits gesendete Bestätigungen bestehen, und neue entstehen nicht.
+- Wer sie abgeschaltet hat, sieht bei den eigenen Nachrichten nie „Gelesen“ und kein „Gelesen von n“, nur „Zugestellt“. Die Berechnung (`ReceiptCalculator.RecipientsAsync`) setzt dafür den Lesestand aller Empfänger auf 0, `GET …/receipts` liefert dann eine leere Liste „Gelesen von“.
+- In Gruppen heißt „Gelesen“, dass **alle** gelesen haben. Eine Person ohne Bestätigungen hält die Nachricht damit bei „Zugestellt“, die anderen zählen weiter in „Gelesen von n“.
+- Beim Einschalten wird nichts nachgeholt. Der geteilte Zeiger springt erst beim nächsten Lesen vor. **Ehrliche Grenze:** Er ist ein Zeiger und keine Liste, deshalb gelten dann auch Nachrichten als gelesen, die zwischen dem Ausschalten und dem nächsten Lesen gelesen wurden und davor liegen.
+- Beim Abschalten oder Einschalten laden die geöffneten Verläufe den Stand ihrer eigenen Nachrichten neu (`refreshAllStatuses`), damit schon angezeigte Haken stimmen.
+
+**Tippanzeige**, ebenfalls in beide Richtungen: Wer sie abgeschaltet hat, sendet keine (`Typing` liefert `false`) und bekommt keine fremden Ereignisse.
+
+**Zuletzt online** gibt es nur für Mitglieder, die es im Profil freigegeben haben (`showLastSeen`), in der Mitgliederliste einer Gruppe (`GroupMemberDto.LastSeenDay`) und **nur auf den Tag genau** (Mitternacht UTC, angezeigt als „heute online“, „zuletzt gestern online“, „zuletzt vor n Tagen online“, ab einer Woche „vor über einer Woche“). Es gibt keinen Echtzeit-Punkt. Als Lebenszeichen dient `Device.LastSeenAt`, das bei der Anmeldung und bei jeder Erneuerung der Sitzung gesetzt wird, also etwa alle 15 Minuten, solange die App offen ist. Die eigene Zeile zeigt es nie.
+
+**Einstellungsseite** unter `/settings` (Navigation „Einstellungen“): Benachrichtigungen (Push folgt mit Schritt 7, „Stumme Chats“ mit „Laut schalten“), Datenschutz (die zwei Schalter, die Erklärung bei abgeschalteten Lesebestätigungen, Links zu „Zuletzt online“ im Profil und „Blockierte Personen“ unter Geräte), Darstellung (System, Hell, Dunkel) und Konto. Jeder Schalter speichert sofort und springt bei einem Fehler zurück.
+
+## Push-Mitteilungen (Web Push)
+
+Phase 6, Schritt 7 ([ADR-007](../decisions/ADR-007-phase-6-chat-funktionen.md)). Nur Web. FCM und APNs gehören zu Desktop und Mobile und sind zurückgestellt.
+
+**Einrichten.** Der Server braucht ein VAPID-Schlüsselpaar. `npm run push:keys` erzeugt es und legt es als Benutzergeheimnis der API ab (`Push:PublicKey`, `Push:PrivateKey`). **Der private Schlüssel wird nie angezeigt und liegt nie im Repository.** Ohne Schlüssel ist Push aus, `GET /api/push/config` meldet `enabled: false`, und die Einstellungsseite zeigt „Hier nicht verfügbar“. Weitere Werte: `Push:Subject` (Kontakt für die Push-Dienste, Vorgabe `https://localhost`, im Betrieb eine echte Adresse), `Push:TimeToLiveSeconds` (Vorgabe 3600), `Push:AllowedHosts`.
+
+**Abonnement.** Tabelle `PushSubscriptions` (Adresse, Schlüssel, Nutzer, Gerät). Ein Gerät hat höchstens eines, die Adresse ist eindeutig.
+- `PUT /api/push/subscription` legt das Abonnement des aktuellen Geräts an oder ersetzt es (`{ endpoint, keys: { p256dh, auth } }`, wie `PushSubscription.toJSON()` es liefert). Gleiche Anfragen ändern nichts. Meldet sich ein anderer Nutzer im selben Browser an, geht die Adresse auf ihn über.
+- `POST /api/push/subscription/remove` löscht es (POST, weil die Adresse ein Geheimnis ist und nicht in eine URL gehört). `POST /api/push/test` schickt eine Testmitteilung an das aktuelle Gerät.
+- **Die Adresse wird geprüft:** nur https, ohne Zugangsdaten, nur bei bekannten Push-Diensten (`fcm.googleapis.com`, `push.services.mozilla.com`, `push.apple.com`, `notify.windows.com`, jeweils samt Unterdomänen). Der Server ruft die Adresse später selbst auf, sie darf deshalb nie auf beliebige Server zeigen.
+- **Ein abgemeldetes oder widerrufenes Gerät verliert sein Abonnement** sofort (Abmelden, „Gerät abmelden“, „Alle anderen abmelden“). Ein Abonnement, das der Push-Dienst als abgelaufen meldet (404 oder 410), löscht sich beim nächsten Versuch selbst.
+
+**Zustellung.** `ChatEvents.MessageCreatedAsync` stellt einen Auftrag in `PushQueue`. Ein Hintergrunddienst (`PushDeliveryService`) stellt ihn zu, damit das Senden nie darauf wartet und nie daran scheitert. Wer eine Mitteilung bekommt, bestimmt die Datenbank im Moment der Zustellung: aktive Mitglieder (bei privaten Chats die andere Person), **ohne den Absender, ohne Stummgeschaltete und ohne Personen, die den Absender blockiert haben**. Nur neue Nachrichten lösen aus, nicht Bearbeiten, Löschen oder Reaktionen. Die Warteschlange ist auf 1000 Aufträge begrenzt (bei Überlauf fällt der älteste weg), ein Neustart verliert wartende Aufträge, denn nachgeholt wird nichts: Die Chat-Liste zeigt es ohnehin.
+
+**Inhalt: nie der Nachrichtentext.** Die Mitteilung enthält nur Art (`message` oder `test`), Titel („Neue Nachricht in {Gruppe}“ oder „Neue Nachricht von {Name}“), die Unterhaltung und das Ziel des Klicks. Den Satz darunter („Tippe, um sie zu lesen.“) setzt der Service Worker selbst. Der Inhalt ist zusätzlich für den Browser verschlüsselt.
+
+**Service Worker** (`apps/web/public/sw.js`). Er zeigt die Mitteilung, **außer WeeOo ist offen und sichtbar**: Dann zeigt der Chat die Nachricht schon in Echtzeit. Eine Mitteilung je Chat (`tag`), weitere ersetzen sie. Ein Klick bringt das offene Fenster zur Unterhaltung, ohne Neuladen (`postMessage` an die App, die zum Pfad wechselt), oder öffnet ein neues.
+
+**Einstellungsseite.** Eine Zeile „Push-Benachrichtigungen“ mit den vier Zuständen des Mockups: **eingeschaltet** (Schalter an, dazu „Testmitteilung senden“), **ausgeschaltet** (Schalter aus), **im Browser blockiert** (nur der Nutzer kann das in den Website-Einstellungen ändern) und **hier nicht verfügbar** (Browser ohne Push oder Server ohne Schlüssel, mit dem jeweiligen Grund). Einschalten fragt den Browser um Erlaubnis (nur aus dem Klick heraus möglich), abonniert mit dem öffentlichen Schlüssel des Servers und meldet das Abonnement an. Scheitert das, nimmt es das Abonnement im Browser zurück. Beim Start der Chat-Verbindung gleicht die App ein vorhandenes Abonnement still für den angemeldeten Nutzer ab (`syncPushSubscription`, fragt nie nach einer Erlaubnis).
+
+**Grenzen, ehrlich:**
+- Ein Test mit einem echten Browser und echtem Push-Dienst ist nicht automatisiert möglich (ein Test-Browser kann Mitteilungen weder erlauben noch abonnieren). Geprüft sind der Versand gegen einen lokalen Push-Dienst (VAPID, Verschlüsselung, Antwortcodes), die Zustellungsregeln und die Oberfläche je Zustand. **Ob eine Mitteilung auf dem Bildschirm erscheint, ist von Hand zu prüfen.**
+- Die Bibliothek `WebPush` sendet das ältere Format (VAPID-Entwurf, `aesgcm`). Chrome, Edge und Firefox verstehen es. **Safari (und iOS) erwartet die neuen RFCs 8291/8292 und ist ungeprüft.**
+- Mitteilungen brauchen auf anderen Geräten als `localhost` eine https-Adresse.
+- Mit der Ende-zu-Ende-Verschlüsselung (Phase 10) bleibt der Inhalt unproblematisch, denn er enthält nie Text.
 
 ## Ruhige Gruppen
 

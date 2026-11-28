@@ -125,6 +125,16 @@ builder.Services.AddRateLimiter(o =>
             QueueLimit = 0,
         });
     });
+    o.AddPolicy("search", context =>
+    {
+        var limits = context.RequestServices.GetRequiredService<IOptions<RateLimitOptions>>().Value;
+        return RateLimitPartition.GetFixedWindowLimiter(UserKey(context), _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = limits.SearchPermitLimit,
+            Window = TimeSpan.FromSeconds(limits.SearchWindowSeconds),
+            QueueLimit = 0,
+        });
+    });
     o.AddPolicy("suggestions", context =>
     {
         var limits = context.RequestServices.GetRequiredService<IOptions<RateLimitOptions>>().Value;

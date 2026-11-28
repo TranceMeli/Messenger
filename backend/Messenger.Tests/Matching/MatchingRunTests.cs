@@ -12,7 +12,7 @@ using static Messenger.Tests.Matching.Profiles;
 namespace Messenger.Tests.Matching;
 
 /// <summary>
-/// Der Matching-Lauf gegen eine echte SQLite-Datenbank. Jeder Test bekommt eine frische Datenbank,
+/// Der Matching-Lauf gegen eine echte PostgreSQL-Datenbank. Jeder Test bekommt eine frische Datenbank,
 /// weil der Pool wartender Nutzer sonst von anderen Tests beeinflusst würde.
 /// </summary>
 public sealed class MatchingRunTests : IDisposable

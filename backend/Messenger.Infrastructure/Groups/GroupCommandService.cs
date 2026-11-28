@@ -62,7 +62,7 @@ public sealed class GroupCommandService(
         var remaining = members.Where(m => m.Id != leaving.Id).ToList();
         if (remaining.Count == 0)
         {
-            // Die Gruppe bleibt mit allen Daten erhalten, nimmt aber niemanden mehr auf (Prompt 2.4).
+            // Die Gruppe bleibt mit allen Daten erhalten, nimmt aber niemanden mehr auf.
             group.Status = GroupStatus.Archived;
         }
         else if (leaving.Role == GroupRole.Admin)

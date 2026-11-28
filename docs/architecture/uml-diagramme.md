@@ -25,7 +25,7 @@ flowchart LR
         INF["Messenger.Infrastructure<br/>Identity, EF Core, JWT"]
     end
 
-    DB[("SQLite<br/>weeoo.db")]
+    DB[("PostgreSQL<br/>weeoo")]
 
     WEB --> UI
     WEB --> APIC
@@ -311,7 +311,7 @@ sequenceDiagram
     participant S as Auth-Store (Pinia)
     participant A as API (AuthController)
     participant AS as AuthService
-    participant DB as SQLite
+    participant DB as PostgreSQL
 
     U->>V: E-Mail und Passwort absenden
     V->>V: Client-Validierung (validation)
@@ -337,7 +337,7 @@ sequenceDiagram
     participant A as API (AuthController)
     participant CSRF as CsrfProtection
     participant AS as AuthService
-    participant DB as SQLite
+    participant DB as PostgreSQL
 
     R->>A: POST /api/auth/refresh<br/>Cookie weeoo_rt + Header X-WeeOo-Csrf
     A->>CSRF: Header und Origin prüfen
@@ -358,7 +358,7 @@ sequenceDiagram
 sequenceDiagram
     participant X as Angreifer oder zweiter Tab
     participant AS as AuthService
-    participant DB as SQLite
+    participant DB as PostgreSQL
 
     X->>AS: RefreshAsync(bereits rotierter Token)
     AS->>DB: Token laden (UsedAt gesetzt)
@@ -651,7 +651,8 @@ erDiagram
         guid ConversationId FK
         guid UserId FK
         long LastDeliveredSeq "zugestellt bis"
-        long LastReadSeq "gelesen bis"
+        long LastReadSeq "gelesen bis (eigener Ungelesen-Zähler)"
+        long LastReadSharedSeq "gelesen bis, soweit andere es sehen"
         bool IsMuted "nur privat"
         bool IsArchived "persönlich, Archiv des Nutzers"
         datetime PinnedAt "persönlich, null = nicht angeheftet"
@@ -787,5 +788,71 @@ flowchart LR
     P1[Phase 1 und 2<br/>Grundlage, Anmeldung, Profile] --> P3[Phase 3<br/>Matching und Gruppenbildung]
     P3 --> P4[Phase 4<br/>Gruppenverwaltung, Blockieren,<br/>Melden, Moderation]
     P4 --> P5[Phase 5<br/>Chat in Echtzeit]
-    P5 -.-> P6[Phase 6<br/>Medien, Push, Suche, Reaktionen]
+    P5 --> P6[Phase 6<br/>Medien, Push, Suche, Reaktionen,<br/>Einstellungen, PostgreSQL]
+```
+
+## 23. Datenmodell Phase 6 (Einstellungen, Push, Suche)
+
+Ergänzt Abschnitt 17. Die Datenbank ist seit ADR-008 PostgreSQL.
+
+```mermaid
+erDiagram
+    AspNetUsers ||--o| UserSettings : "Datenschutz, entsteht bei Bedarf"
+    AspNetUsers ||--o{ PushSubscriptions : "Browser, die Mitteilungen bekommen"
+    Devices ||--o| PushSubscriptions : "höchstens eines je Gerät"
+    Messages ||--o| MessageSearch : "Suchzeile, nur nicht gelöschte"
+
+    UserSettings {
+        guid UserId PK
+        bool SendReadReceipts "Vorgabe an, wirkt in beide Richtungen"
+        bool SendTyping "Vorgabe an, wirkt in beide Richtungen"
+        datetime UpdatedAt
+    }
+    PushSubscriptions {
+        guid Id PK
+        guid UserId FK
+        guid DeviceId FK "abmelden oder widerrufen löscht"
+        string Endpoint "eindeutig, nur bekannte Push-Dienste"
+        string P256dh "Schlüssel des Browsers"
+        string Auth "Geheimnis des Abonnements"
+    }
+    MessageSearch {
+        guid MessageId PK "löscht mit der Nachricht (CASCADE)"
+        guid ConversationId
+        tsvector Document "Text und Dateiname, GIN-Index"
+    }
+```
+
+`MessageSearch` ist kein Teil des EF-Modells, sondern reines SQL (Migration `MessageSearch`). Trigger auf `Messages` und `MessageAttachments` halten es aktuell. Die Textsuch-Konfiguration `weeoo` ignoriert Akzente und stemmt nicht.
+
+## 24. Sequenz: Neue Nachricht mit Push und Lesebestätigung
+
+Zeigt, wie die Einstellungen aus Abschnitt 23 den Weg einer Nachricht verändern.
+
+```mermaid
+sequenceDiagram
+    participant A as Absender (Browser)
+    participant API as Messenger.Api
+    participant DB as PostgreSQL
+    participant Hub as SignalR
+    participant Q as PushQueue
+    participant P as PushDeliveryService
+    participant S as Push-Dienst
+    participant B as Empfänger (Browser)
+
+    A->>API: POST /messages
+    API->>DB: Nachricht speichern (Trigger füllt MessageSearch)
+    API->>Hub: MessageCreated an alle Mitglieder
+    API->>Q: Auftrag (Chat, Nachricht, Absender)
+    API-->>A: 201 Created
+    Hub-->>B: MessageCreated (Echtzeit, App offen)
+    Q->>P: Auftrag
+    P->>DB: Empfänger bestimmen (aktiv, ohne Absender, Stumme, Blockierende)
+    P->>DB: Abonnements der aktiven Geräte
+    P->>S: verschlüsselte Mitteilung (Titel, nie der Text)
+    Note over B: Service Worker zeigt sie nicht,<br/>wenn WeeOo sichtbar ist
+    B->>API: POST /read
+    API->>DB: LastReadSeq immer, LastReadSharedSeq nur mit Lesebestätigung
+    API->>Hub: StatusChanged an den Absender
+    A->>API: GET Nachrichten (Status "Gelesen" nur, wenn der Absender selbst Bestätigungen sendet)
 ```

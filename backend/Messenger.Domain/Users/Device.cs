@@ -19,7 +19,8 @@ public class Device
     public string DeviceIdentifier { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
 
-    // Vorbereitet für spätere Phasen (Push, E2E). Noch ungenutzt.
+    // Reserviert für native Push-Tokens (FCM, APNs) und Schlüssel der Ende-zu-Ende-Verschlüsselung, noch ungenutzt.
+    // Web Push steht in PushSubscriptions.
     public string? PushToken { get; set; }
     public string? PublicKey { get; set; }
 

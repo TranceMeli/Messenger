@@ -21,9 +21,13 @@ import {
 import { firstUnread, quoteText, type LocalMessage } from '@/lib/chatFormat'
 import { checkFile, kindOfFile, MAX_ATTACHMENT_BYTES, formatBytes } from '@/lib/attachments'
 import { clearDrafts } from '@/lib/drafts'
+import { syncPushSubscription } from '@/lib/push'
+import { parseUtc } from '@/lib/time'
+import { clearRecentSearches } from '@/lib/recentSearches'
 import { clearMediaCache, forgetAttachment } from '@/lib/mediaCache'
 import { api } from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
+import { useSettingsStore } from '@/stores/settings'
 
 /** Der Verlauf einer geöffneten Unterhaltung. */
 export interface Thread {
@@ -170,11 +174,17 @@ export const useChatStore = defineStore('chat', () => {
   async function onConnected(wasReconnect: boolean) {
     // Nach jedem (Wieder-)Verbinden stimmt der Stand nur, wenn er neu geladen wird: Zwischenzeitlich kann viel passiert sein.
     await Promise.allSettled([loadList(), loadBlocked()])
-    if (wasReconnect && openId.value) {
+    // Gehört ein vorhandenes Abonnement dieses Browsers dem angemeldeten Nutzer? Fragt nie nach einer Erlaubnis.
+    void syncPushSubscription()
+    if (openId.value) {
+      // Auch beim ersten Verbinden: Zwischen dem Laden des Verlaufs und dem Stehen der Verbindung kann eine Nachricht
+      // eingetroffen sein, die kein Ereignis mehr bekommt (zum Beispiel direkt nach dem Neuladen der Seite).
       await catchUp(openId.value)
-      // Bearbeitungen und Löschungen älterer Nachrichten verpasst „nach Nummer nachladen“. Die neuesten Nachrichten
-      // werden deshalb noch einmal geholt und über die vorhandenen gelegt.
-      await refreshRecent(openId.value)
+      if (wasReconnect) {
+        // Bearbeitungen und Löschungen älterer Nachrichten verpasst „nach Nummer nachladen“. Die neuesten Nachrichten
+        // werden deshalb noch einmal geholt und über die vorhandenen gelegt.
+        await refreshRecent(openId.value)
+      }
     }
   }
 
@@ -235,8 +245,13 @@ export const useChatStore = defineStore('chat', () => {
     const t = thread(id)
     t.readSeqAtOpen = summary(id)?.lastReadSeq ?? t.readSeqAtOpen
     if (!t.loaded) await loadLatest(id)
-    else await catchUp(id)
+    // Der Trenner „Neue Nachrichten“ steht gleich nach dem Laden fest. Käme er erst nach dem Nachholen, würde die Liste
+    // dadurch noch einmal nach unten springen, auch nach einem Sprung aus der Suche.
     t.unreadBoundary = firstUnread(t.messages, t.readSeqAtOpen)
+    // Auch frisch geladen: Eine Nachricht, die während des Ladens eintraf, bekam kein Ereignis (der Verlauf war noch nicht
+    // da) und steht nicht in der Antwort, die vor ihr entstand. Ein Abruf nach der letzten Nummer holt sie.
+    await catchUp(id)
+    t.unreadBoundary ??= firstUnread(t.messages, t.readSeqAtOpen)
     markRead(id)
   }
 
@@ -288,8 +303,11 @@ export const useChatStore = defineStore('chat', () => {
       let more = true
       while (more) {
         const page = await api.chat.messages(id, { afterSeq: t.lastSeq, limit: 100 })
+        // Gibt es nichts Neues, bleibt die Liste unberührt. Ein neues Feld gleichen Inhalts würde die Anzeige sonst nach
+        // unten springen lassen, etwa mitten in einem Sprung aus der Suche.
+        if (page.messages.length === 0) break
         merge(id, page.messages)
-        more = page.hasMore && page.messages.length > 0
+        more = page.hasMore
       }
       t.error = null
     } catch (e) {
@@ -297,11 +315,28 @@ export const useChatStore = defineStore('chat', () => {
     }
   }
 
+  /**
+   * Welche Fassung einer Nachricht gilt, wenn zwei vorliegen. Eine Antwort des Servers kann veraltet ankommen (etwa ein
+   * Statusabruf, der vor dem Löschen oder Bearbeiten losging und danach eintrifft). Löschen ist endgültig, und ein
+   * älterer Text überschreibt keinen neueren. Alles andere (Status, Reaktionen) nimmt den neuen Stand.
+   */
+  function newerOf(old: ChatMessageDto | undefined, next: ChatMessageDto): ChatMessageDto {
+    if (!old) return next
+    if (old.isDeleted && !next.isDeleted) return old
+    if (
+      !next.isDeleted &&
+      old.editedAt &&
+      (!next.editedAt || parseUtc(next.editedAt) < parseUtc(old.editedAt))
+    )
+      return { ...next, body: old.body, editedAt: old.editedAt }
+    return next
+  }
+
   /** Fügt Nachrichten ein oder aktualisiert vorhandene (Status). Ordnung nach Nummer, keine Dubletten. */
   function merge(id: string, incoming: ChatMessageDto[]) {
     const t = thread(id)
     const bySeq = new Map(t.messages.map((m) => [m.seq, m]))
-    for (const m of incoming) bySeq.set(m.seq, m)
+    for (const m of incoming) bySeq.set(m.seq, newerOf(bySeq.get(m.seq), m))
     t.messages = [...bySeq.values()].sort((a, b) => a.seq - b.seq)
     t.lastSeq = Math.max(t.lastSeq, ...incoming.map((m) => m.seq))
     // Bestätigte Nachrichten sind nicht mehr vorläufig.
@@ -729,6 +764,29 @@ export const useChatStore = defineStore('chat', () => {
     }
   }
 
+  /**
+   * Lädt den Stand der eigenen Nachrichten in allen geöffneten Verläufen neu. Nötig, wenn jemand Lesebestätigungen
+   * abschaltet oder einschaltet: Haken und „Gelesen von n“ ändern sich dann auch bei schon angezeigten Nachrichten.
+   */
+  async function refreshAllStatuses() {
+    await loadList()
+    for (const [id, t] of Object.entries(threads)) {
+      if (!t.loaded) continue
+      let after = (t.messages.find((m) => m.isMine)?.seq ?? 0) - 1
+      if (after < 0) continue
+      try {
+        for (let pages = 0; pages < 5; pages++) {
+          const page = await api.chat.messages(id, { afterSeq: after, limit: 100 })
+          merge(id, page.messages)
+          if (page.messages.length < 100) break
+          after = page.messages[page.messages.length - 1]!.seq
+        }
+      } catch {
+        // Der nächste Abruf holt den Stand nach.
+      }
+    }
+  }
+
   function onTyping(e: TypingEvent) {
     if (e.userId === me.value || blockedIds.value.has(e.userId)) return
     const t = thread(e.conversationId)
@@ -786,6 +844,8 @@ export const useChatStore = defineStore('chat', () => {
 
   /** Meldet höchstens alle paar Sekunden, dass getippt wird. */
   function typing(id: string) {
+    // Wer keine Tippanzeige sendet, meldet auch nichts. Der Server prüft es zusätzlich.
+    if (!useSettingsStore().settings.sendTyping) return
     const now = Date.now()
     if (now - (lastTypingSent.get(id) ?? 0) < TYPING_SEND_EVERY_MS) return
     lastTypingSent.set(id, now)
@@ -903,6 +963,8 @@ export const useChatStore = defineStore('chat', () => {
     lostAccessTo.value = null
     blockedIds.value = new Set()
     clearDrafts()
+    clearRecentSearches()
+    useSettingsStore().reset()
     clearMediaCache()
     for (const controller of uploads.values()) controller.abort()
     uploads.clear()
@@ -910,6 +972,7 @@ export const useChatStore = defineStore('chat', () => {
   }
 
   return {
+    refreshAllStatuses,
     connectionState,
     atBottom,
     conversations,

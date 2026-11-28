@@ -20,7 +20,7 @@ const sizes: Record<string, string> = {
 }
 
 /**
- * Macht aus dem Code eines Zuordnungsgrunds einen verständlichen Satz (Prompt 4.4).
+ * Macht aus dem Code eines Zuordnungsgrunds einen verständlichen Satz.
  * Die API liefert bewusst nur Code und Details, damit Texte hier änderbar bleiben.
  * Unbekannte Codes ergeben `null` und werden nicht angezeigt.
  */

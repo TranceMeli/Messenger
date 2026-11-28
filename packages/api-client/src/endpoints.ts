@@ -24,6 +24,11 @@ import type {
   ModerationReport,
   Profile,
   RegisterRequest,
+  SearchResult,
+  PushConfig,
+  PushSubscriptionBody,
+  SearchScope,
+  UserSettings,
   ReportReason,
   UpdateProfileRequest,
 } from '@weeoo/models'
@@ -42,6 +47,20 @@ export function createApi(http: AxiosInstance) {
       getMine: () => http.get<Profile>('/api/profile/me').then((r) => r.data),
       updateMine: (body: UpdateProfileRequest) =>
         http.put<Profile>('/api/profile/me', body).then((r) => r.data),
+    },
+    push: {
+      config: () => http.get<PushConfig>('/api/push/config').then((r) => r.data),
+      subscribe: (body: PushSubscriptionBody) =>
+        http.put('/api/push/subscription', body).then(() => undefined),
+      // POST statt DELETE: Die Adresse des Abonnements ist ein Geheimnis und gehört nicht in eine URL.
+      unsubscribe: (endpoint: string) =>
+        http.post('/api/push/subscription/remove', { endpoint }).then(() => undefined),
+      test: () => http.post('/api/push/test').then(() => undefined),
+    },
+    settings: {
+      get: () => http.get<UserSettings>('/api/settings').then((r) => r.data),
+      update: (body: UserSettings) =>
+        http.put<UserSettings>('/api/settings', body).then((r) => r.data),
     },
     devices: {
       list: () => http.get<Device[]>('/api/devices').then((r) => r.data),
@@ -174,6 +193,11 @@ export function createApi(http: AxiosInstance) {
       /** Heftet oben an oder löst. Höchstens drei, sonst 409. */
       pin: (id: string, pinned: boolean) =>
         http.put(`/api/conversations/${id}/pin`, { pinned }).then(() => undefined),
+    },
+    search: {
+      /** Sucht in Namen und Nachrichten der eigenen Chats. Der Server zeigt nur, was man sehen darf. */
+      query: (q: string, type: SearchScope = 'all', signal?: AbortSignal) =>
+        http.get<SearchResult>('/api/search', { params: { q, type }, signal }).then((r) => r.data),
     },
     blocks: {
       list: () => http.get<BlockedUser[]>('/api/blocks').then((r) => r.data),

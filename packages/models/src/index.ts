@@ -175,6 +175,8 @@ export interface GroupMember {
   bio: string | null
   language: string | null
   timeZone: string | null
+  /** Nur gesetzt, wenn das Mitglied „Zuletzt online“ freigegeben hat. Auf den Tag genau (UTC-Mitternacht). */
+  lastSeenDay?: string | null
 }
 
 export interface GroupDetail {
@@ -429,4 +431,65 @@ export interface ConversationChangedEvent {
   conversationId: string | null
   groupId: string | null
   reason: ConversationChangeReason
+}
+
+/** Ein Stück des Suchauszugs. `match` markiert, was zum Suchbegriff passt. */
+export interface SnippetPart {
+  text: string
+  match: boolean
+}
+
+export type SearchScope = 'all' | 'groups' | 'direct'
+
+export interface ChatHit {
+  conversationId: string
+  type: 'Group' | 'Direct'
+  title: string
+  topic: string | null
+  groupId: string | null
+  isArchived: boolean
+}
+
+export interface MessageHit {
+  conversationId: string
+  conversationType: 'Group' | 'Direct'
+  conversationTitle: string
+  seq: number
+  messageId: string
+  senderId: string
+  senderName: string
+  isMine: boolean
+  createdAt: string
+  snippet: SnippetPart[]
+  /** Gesetzt, wenn die Nachricht eine Datei hat. Der Dateiname zählt zur Suche. */
+  attachmentFileName: string | null
+  isArchived: boolean
+}
+
+export interface SearchResult {
+  query: string
+  chats: ChatHit[]
+  messages: MessageHit[]
+  /** Es gibt weitere Treffer, als hier stehen. Ein genauerer Suchbegriff hilft. */
+  hasMore: boolean
+}
+
+/** Persönliche Datenschutz-Einstellungen. Vorgabe für alles ist „an“. */
+export interface UserSettings {
+  /** Andere sehen, dass ich gelesen habe. Abgeschaltet sehe ich auch bei meinen Nachrichten nicht, wer gelesen hat. */
+  sendReadReceipts: boolean
+  /** Andere sehen „schreibt …“. Abgeschaltet sehe ich auch fremdes Tippen nicht. */
+  sendTyping: boolean
+}
+
+/** Ob der Server Mitteilungen kann und der öffentliche Schlüssel, mit dem der Browser sein Abonnement anlegt. */
+export interface PushConfig {
+  enabled: boolean
+  publicKey: string | null
+}
+
+/** Das Abonnement eines Browsers, wie `PushSubscription.toJSON()` es liefert. */
+export interface PushSubscriptionBody {
+  endpoint: string
+  keys: { p256dh: string; auth: string }
 }

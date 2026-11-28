@@ -1,11 +1,31 @@
 # Lokale Produktionsnähe: Web auf http://localhost:8080, API intern auf Port 8080 im Compose-Netz.
-# Vor dem Start: .env aus .env.example erstellen und Jwt__SigningKey setzen.
+# Vor dem Start: .env aus .env.example erstellen, JWT_SIGNING_KEY und POSTGRES_PASSWORD setzen.
 services:
+  db:
+    # Version bewusst nicht an die lokale Entwicklung (PostgreSQL 19) gekoppelt, bis der Docker-Test (Phase 6, Schritt 8) lief.
+    image: postgres:18
+    environment:
+      POSTGRES_DB: weeoo
+      POSTGRES_USER: weeoo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD in .env setzen}
+    volumes:
+      - weeoo-db:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U weeoo -d weeoo']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
   api:
     build:
       context: .
       dockerfile: docker/Dockerfile.api
+    depends_on:
+      db:
+        condition: service_healthy
     environment:
+      ConnectionStrings__Postgres: Host=db;Database=weeoo;Username=weeoo;Password=${POSTGRES_PASSWORD}
       Jwt__SigningKey: ${JWT_SIGNING_KEY:?JWT_SIGNING_KEY in .env setzen (mindestens 32 Zeichen)}
       Auth__CookieSecure: ${AUTH_COOKIE_SECURE:-false}
       Auth__AllowedOrigins__0: ${WEB_ORIGIN:-http://localhost:8080}
@@ -25,3 +45,4 @@ services:
 
 volumes:
   weeoo-data:
+  weeoo-db:

@@ -1,6 +1,6 @@
 namespace Messenger.Domain.Matching;
 
-/// <summary>Ergebnis einer Bewertung „Nutzer passt zu Gruppe“. Die Gründe machen die Zuordnung nachvollziehbar (Prompt 4.4).</summary>
+/// <summary>Ergebnis einer Bewertung „Nutzer passt zu Gruppe“. Die Gründe machen die Zuordnung nachvollziehbar.</summary>
 public class MatchingResult
 {
     public Guid Id { get; set; } = Guid.NewGuid();

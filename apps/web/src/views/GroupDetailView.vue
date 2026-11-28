@@ -6,6 +6,7 @@ import type { GroupDetail, GroupMember } from '@weeoo/models'
 import { WAlert, WAvatar, WBadge, WButton, WCard, WDialog, WInput, WTextarea } from '@weeoo/ui'
 import ReportDialog from '@/components/ReportDialog.vue'
 import { toFormError } from '@/lib/errors'
+import { formatLastSeen } from '@/lib/time'
 import { topicStyle } from '@/lib/topics'
 import { api } from '@/services/api'
 import { useChatStore } from '@/stores/chat'
@@ -273,6 +274,9 @@ function since(iso: string) {
                 roleLabel[member.role]
               }}</WBadge>
             </div>
+            <p v-if="member.lastSeenDay" class="mt-1 text-sm text-fg-2" data-testid="last-seen">
+              {{ formatLastSeen(member.lastSeenDay) }}
+            </p>
             <p v-if="member.bio" class="mt-2 text-[15px]">{{ member.bio }}</p>
             <p v-if="member.language || member.timeZone" class="mt-1 text-sm text-fg-2">
               {{ [member.language, member.timeZone].filter(Boolean).join(' · ') }}

@@ -8,7 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Messenger.Tests;
 
-/// <summary>Prüft das Datenmodell von Phase 3 gegen die echte SQLite-Datenbank samt Migrationen.</summary>
+/// <summary>Prüft das Datenmodell von Phase 3 gegen die echte PostgreSQL-Datenbank samt Migrationen.</summary>
 public class MatchingPersistenceTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
     private AsyncServiceScope NewScope() => factory.Services.CreateAsyncScope();
@@ -259,9 +259,10 @@ public class MatchingPersistenceTests(ApiFactory factory) : IClassFixture<ApiFac
         db.UserInterests.Add(new UserInterest { UserId = userId, InterestId = 3, CreatedAt = DateTime.UtcNow });
         await db.SaveChangesAsync();
 
-        // ExecuteDelete umgeht den Change Tracker, daher meldet SQLite den Fremdschlüssel-Fehler direkt.
-        var error = await Assert.ThrowsAsync<Microsoft.Data.Sqlite.SqliteException>(
+        // ExecuteDelete umgeht den Change Tracker, daher meldet PostgreSQL den Fremdschlüssel-Fehler direkt.
+        var error = await Assert.ThrowsAsync<Npgsql.PostgresException>(
             () => db.Interests.Where(i => i.Id == 3).ExecuteDeleteAsync());
-        Assert.Contains("FOREIGN KEY", error.Message);
+        // Die Beziehung ist auf Restrict gestellt, PostgreSQL meldet das mit eigenem Code (23001) statt 23503.
+        Assert.Equal(Npgsql.PostgresErrorCodes.RestrictViolation, error.SqlState);
     }
 }

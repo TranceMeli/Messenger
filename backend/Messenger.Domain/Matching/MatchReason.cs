@@ -1,8 +1,8 @@
 namespace Messenger.Domain.Matching;
 
 /// <summary>
-/// Ein Grund für eine Zuordnung. Gespeichert wird ein Code plus Details, nicht der fertige Satz,
-/// damit Texte später übersetzt und geändert werden können, ohne Altdaten anzufassen.
+/// Ein Grund für eine Zuordnung. Gespeichert wird ein Code mit Details, nicht der fertige Satz: So lassen sich Texte
+/// ändern und übersetzen, ohne gespeicherte Daten anzufassen.
 /// </summary>
 public sealed record MatchReason(string Code, IReadOnlyList<string> Items);
 

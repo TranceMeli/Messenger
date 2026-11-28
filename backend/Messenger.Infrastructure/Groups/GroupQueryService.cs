@@ -37,6 +37,18 @@ public sealed class GroupQueryService(
                 select new { m.UserId, m.Role, m.JoinedAt, Profile = p })
             .ToListAsync(ct);
 
+        // „Zuletzt online“ nur für Mitglieder, die es freigegeben haben, und nur auf den Tag genau: Wer nachsieht, soll nicht
+        // sekundengenau erfahren, wann jemand zuletzt da war. Als Lebenszeichen dient das letzte Gerät (Anmeldung oder
+        // Erneuerung der Sitzung, solange die App offen ist).
+        var visibleIds = rows.Where(r => r.Profile is { ShowLastSeen: true } && r.UserId != userId).Select(r => r.UserId).ToList();
+        var lastSeen = visibleIds.Count == 0
+            ? new Dictionary<Guid, DateTime>()
+            : (await db.Devices.AsNoTracking()
+                .Where(d => visibleIds.Contains(d.UserId))
+                .GroupBy(d => d.UserId)
+                .Select(g => new { UserId = g.Key, At = g.Max(d => d.LastSeenAt) })
+                .ToListAsync(ct)).ToDictionary(x => x.UserId, x => x.At.Date);
+
         // Andere sehen nur, was das Mitglied freigegeben hat. Die eigenen Angaben kennt man ohnehin.
         var members = rows
             .OrderByDescending(r => r.Role)
@@ -50,7 +62,8 @@ public sealed class GroupQueryService(
                 r.UserId == userId,
                 r.Profile is { ShowBio: true } && !string.IsNullOrWhiteSpace(r.Profile.Bio) ? r.Profile.Bio : null,
                 r.Profile is { ShowLanguageAndTimeZone: true } ? r.Profile.Language : null,
-                r.Profile is { ShowLanguageAndTimeZone: true } ? r.Profile.TimeZone : null))
+                r.Profile is { ShowLanguageAndTimeZone: true } ? r.Profile.TimeZone : null,
+                lastSeen.TryGetValue(r.UserId, out var day) ? DateTime.SpecifyKind(day, DateTimeKind.Utc) : null))
             .ToList();
 
         return new GroupDetailDto(

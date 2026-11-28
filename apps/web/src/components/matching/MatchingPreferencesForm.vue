@@ -12,7 +12,7 @@ import { WChip, WSegmented, WToggle, type SegmentOption } from '@weeoo/ui'
 /**
  * Die Präferenzen aus dem Onboarding (Größe, Intensität, Zeiten) und auf der Seite „Matching“ derselbe Baustein.
  * `advanced` blendet zusätzlich die Zuordnungsart, die Offenheit und die Pause ein. Im Onboarding wären das zu viele
- * Entscheidungen auf einmal, später sind sie für Nutzer wichtig, die ihre Zuordnung gezielt steuern wollen.
+ * Entscheidungen auf einmal. Wer seine Zuordnung gezielt steuern will, findet sie auf der Seite „Matching“.
  */
 defineProps<{ advanced?: boolean }>()
 const model = defineModel<MatchingPreferences>({ required: true })

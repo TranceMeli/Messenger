@@ -51,7 +51,7 @@ async function logout() {
 }
 
 const navLink =
-  'inline-flex min-h-11 items-center rounded-md px-3 text-sm font-semibold text-fg-2 hover:bg-surface-2 hover:text-fg'
+  'inline-flex min-h-11 shrink-0 items-center rounded-md px-3 text-sm font-semibold text-fg-2 hover:bg-surface-2 hover:text-fg'
 </script>
 
 <template>
@@ -72,7 +72,7 @@ const navLink =
 
         <nav
           v-if="auth.isAuthenticated && !route.meta.onboarding"
-          class="flex flex-wrap items-center gap-1"
+          class="order-last -mx-4 flex w-[calc(100%+2rem)] items-center gap-1 overflow-x-auto px-4 medium:order-none medium:mx-0 medium:w-auto medium:flex-wrap medium:overflow-visible medium:px-0"
           aria-label="Hauptnavigation"
         >
           <RouterLink
@@ -107,6 +107,9 @@ const navLink =
           >
           <RouterLink to="/profile" :class="navLink" active-class="!bg-primary-soft !text-fg"
             >Profil</RouterLink
+          >
+          <RouterLink to="/settings" :class="navLink" active-class="!bg-primary-soft !text-fg"
+            >Einstellungen</RouterLink
           >
           <RouterLink to="/devices" :class="navLink" active-class="!bg-primary-soft !text-fg"
             >Geräte</RouterLink

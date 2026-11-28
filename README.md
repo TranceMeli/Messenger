@@ -1,99 +1,105 @@
 # WeeOo
 
-Community-Messenger, der Menschen anhand ihrer Interessen und Ziele automatisch in dauerhafte Gruppen zusammenführt.
-Dieses Repository ist ein Monorepo. Aktueller Stand: **Phase 1 bis 5** für die Web-Version (Projektgrundlage, Authentifizierung und Profile, automatisches Matching mit Gruppenbildung, Gruppenverwaltung mit Moderation, Chat in Echtzeit) und **Phase 6, Schritt 1 bis 4**: Bearbeiten und Löschen, Antworten und Reaktionen, Dateien und Bilder, Archiv, Anheften und Emoji-Knopf.
+WeeOo ist ein Community-Messenger, der Menschen anhand ihrer Interessen und Ziele automatisch in kleine, dauerhafte Gruppen führt. Wer sich anmeldet, wählt Interessen, und ein Matching-Dienst ordnet die Person einer passenden Gruppe zu oder bildet mit anderen eine neue. Niemand muss selbst Gruppen suchen oder gründen.
 
-Eine ausführliche Dokumentation mit Architektur, Betrieb, API-Referenz und Fehlerbehebung steht in [docs/documents.md](docs/documents.md).
+**Stand:** Die Web-Version ist bis einschließlich Phase 6 fertig und abgenommen ([Abnahmebericht](docs/abnahme-phase-6.md)). WeeOo läuft vorerst nur lokal, ein Betrieb für andere ist noch nicht vorbereitet. Was fehlt, steht unter [Grenzen](#grenzen).
 
-## Struktur
+## Features
 
-```text
-apps/web/            Vue 3 Web-App (Vite, Pinia, Vue Router, Tailwind)
-packages/ui/         Design-Tokens und Basiskomponenten
-packages/api-client/ HTTP-Client mit automatischem Token-Refresh
-packages/signalr-client/ Verbindung zum Chat-Hub (Echtzeit)
-packages/models/     Gemeinsame TypeScript-Typen
-packages/validation/ Client-seitige Validierung
-backend/             ASP.NET Core (.NET 10), Clean Architecture
-docs/decisions/      Architekturentscheidungen (ADR)
-docs/architecture/   Rechte, Sicherheit, UML-Diagramme
-docs/matching/       Funktionsweise der Matching-Engine
-docker/              Dockerfiles und nginx-Konfiguration
-```
-
-Backend-Projekte: `Messenger.Domain` → `Messenger.Application` → `Messenger.Infrastructure` → `Messenger.Api`, dazu `Messenger.Tests`.
+- **Matching:** Automatische Zuordnung zu Gruppen nach Interessen, Zielen und Vorlieben, mit nachvollziehbaren Gründen („Warum bin ich hier?“).
+- **Gruppen:** Rollen (Mitglied, Moderator, Admin), Verlassen, Blockieren, Melden und Moderation. Die Rechte prüft immer der Server.
+- **Chat in Echtzeit:** Gruppenchats und private Unterhaltungen, Lese- und Zustellstatus, Tippanzeige, Nachrichten bearbeiten und für alle löschen, Antworten mit Zitat, Reaktionen, Bilder und Dateien, Archiv und Anheften.
+- **Suche** in Chats, Namen und Dateinamen, mit Sprung zur Nachricht.
+- **Datenschutz:** Lesebestätigungen und Tippanzeige abschaltbar, „Zuletzt online“ nur nach Freigabe und nur auf den Tag genau.
+- **Push-Mitteilungen** im Browser (Web Push), ohne Nachrichtentext.
+- **Deutsche Oberfläche** in Hell und Dunkel, auch in Handybreite.
 
 ## Voraussetzungen
 
-- .NET SDK 10
-- Node.js 22 oder neuer (getestet mit 24)
-- Für E2E-Tests: `npx playwright install chromium`
+- [.NET SDK 10](https://dotnet.microsoft.com/download)
+- [Node.js](https://nodejs.org/) 22 oder neuer (getestet mit 24)
+- [PostgreSQL](https://www.postgresql.org/download/) (getestet mit 19)
+- Für die E2E-Tests einmalig: `npx playwright install chromium`
 
-## Lokal starten
+Entwickelt und getestet unter Windows 11.
 
-```powershell
-npm install
-npm run dev         # API und Web-App zusammen, mit automatisch freien Ports
-```
+## Schnellstart
 
-`npm run dev` nimmt 5272 (API) und 5173 (Web), weicht aber auf den nächsten freien Port aus, wenn einer belegt ist, und
-nennt beim Start die Adressen. Die Web-App bekommt die API-Adresse automatisch mit. Die E2E-Tests (`npm run test:e2e`)
-suchen sich ihre Ports ebenfalls selbst. Zum getrennten Starten gibt es weiter `npm run dev:api` (feste Adresse
-http://localhost:5272, Scalar-Doku unter `/scalar`) und `npm run dev:web` (http://localhost:5173).
+1. **Datenbank anlegen.** `psql` liegt unter Windows oft nicht im `PATH`, dann mit vollem Pfad aufrufen.
 
-Die Web-App leitet `/api` per Vite-Proxy an die API weiter. Für den Browser ist alles same-origin,
-dadurch funktioniert der HttpOnly-Refresh-Cookie. In der Entwicklung legt die API die SQLite-Datei `weeoo.db` selbst an und wendet die Migrationen an.
+   ```powershell
+   psql -U postgres -c "CREATE DATABASE weeoo;"
+   ```
 
-## Testkonten (nur Entwicklung)
+2. **Verbindung als Benutzergeheimnis setzen.** Es liegt außerhalb des Projekts und kommt nie ins Git. Das Passwort ist das von `postgres`.
 
-Beim Start der API in der Umgebung `Development` werden Testkonten angelegt, falls sie noch nicht existieren.
-E-Mail und Passwort stehen im Abschnitt `Seed` in `backend/Messenger.Api/appsettings.Development.json`.
-Die Konten gibt es in keiner anderen Umgebung. Wer eigene Konten braucht, ergänzt dort einen Eintrag.
+   ```powershell
+   dotnet user-secrets set "ConnectionStrings:Postgres" "Host=localhost;Port=5432;Database=weeoo;Username=postgres;Password=DEIN-PASSWORT" --project backend/Messenger.Api
+   ```
 
-**Gruppenbildung ausprobieren:** Luca, Nora und Ben sind fertig eingerichtet und warten im Matching-Pool (Interessen Zeichnen, Musik, Fotografie, Kreative Projekte). Melde dich mit Mia, Tom oder Anna an, wähle im Onboarding z. B. Zeichnen, Musik und Fotografie, und schließe es ab. Innerhalb von etwa 20 Sekunden (Job-Intervall 15 Sekunden plus Abfrage der Oberfläche alle 5 Sekunden) entsteht eine Gruppe mit vier Mitgliedern. Die Startseite wechselt ohne Neuladen von „Wird gesucht“ zur Gruppe, unter „Gruppen“ steht, warum du dort gelandet bist.
+3. **Abhängigkeiten installieren und starten.**
 
-## Tests
+   ```powershell
+   npm install
+   npm run dev
+   ```
 
-```powershell
-npm test               # Frontend-Unit-Tests (Vitest)
-npm run typecheck      # TypeScript / vue-tsc
-npm run lint           # ESLint
-npm run test:backend   # xUnit, inklusive Integrationstests gegen die echte API
-npm run test:e2e       # Playwright (startet API und Web selbst, frische Datenbank)
-```
+4. **Im Browser öffnen:** `npm run dev` nennt die Adressen. Standard sind http://localhost:5173 (Web) und http://localhost:5272 (API, Doku unter `/scalar`). Ist ein Port belegt, weicht es auf den nächsten freien aus.
 
-## Authentifizierung (Kurzfassung, Details in `docs/decisions/ADR-001-token-speicherung.md`)
+Beim ersten Start legt die API die Tabellen an und erzeugt die Testkonten.
 
-- Access Token (JWT, 15 Minuten) liegt nur im Arbeitsspeicher der App.
-- Refresh Token rotiert bei jeder Nutzung und ist im Web ein HttpOnly-Cookie (`SameSite=Strict`, Pfad `/api/auth`).
-- Wird ein alter Refresh Token erneut verwendet, wird das Gerät widerrufen.
-- Der Refresh-Endpunkt verlangt den Header `X-WeeOo-Csrf` und prüft die Origin.
-- Native Apps (später) übertragen den Refresh Token im Request-Body und speichern ihn in Keychain/Keystore.
+Optional, für Mitteilungen im Browser: `npm run push:keys` erzeugt die Schlüssel und legt sie als Benutzergeheimnis ab (der private Schlüssel wird nie angezeigt). Danach die API neu starten.
+
+## Testkonten und Gruppenbildung ausprobieren
+
+In der Entwicklung legt die API Testkonten an. Die Zugangsdaten stehen im Abschnitt `Seed` von `backend/Messenger.Api/appsettings.Development.json`, nicht in dieser Datei. Es gibt sie in keiner anderen Umgebung.
+
+Luca, Nora und Ben warten fertig eingerichtet im Matching-Pool (Zeichnen, Musik, Fotografie, Kreative Projekte). Melde dich mit Mia, Tom oder Anna an, wähle im Onboarding drei dazu passende Interessen und schließe es ab. Nach etwa 20 Sekunden entsteht eine Gruppe mit vier Mitgliedern, und die Startseite wechselt ohne Neuladen zur Gruppe.
 
 ## Konfiguration
 
-| Einstellung | Bedeutung |
-|---|---|
-| `Jwt__SigningKey` | Pflicht in Produktion, mindestens 32 Zeichen, nie einchecken |
-| `Auth__CookieSecure` | In Produktion `true` (nur HTTPS) |
-| `Auth__AllowedOrigins__0` | Erlaubte Web-Origin für CORS und CSRF-Prüfung |
-| `ConnectionStrings__Default` | SQLite-Datei, z. B. `Data Source=weeoo.db` |
-| `Database__MigrateOnStartup` | Migrationen beim Start anwenden |
-| `Matching__JobEnabled` | Matching-Hintergrundjob an oder aus (Vorgabe: an) |
-| `Matching__RunIntervalSeconds` | Abstand zwischen zwei Matching-Läufen (Vorgabe: 60, Entwicklung: 15) |
-| `Matching__MinGroupSize` | Ab wie vielen passenden Nutzern eine neue Gruppe entsteht (Vorgabe: 4) |
-| `Matching__MinAssignmentScore`, `Matching__MinGroupCohesion` | Mindestpassung für eine Zuordnung bzw. für eine neue Gruppe (0,35 bzw. 0,30) |
-| `Matching__MinActiveMembers` | Gruppen darunter gelten als „sucht Mitglieder“ und werden zuerst aufgefüllt (Vorgabe: 3) |
-| `Groups__InactiveAfterDays` | Nach so vielen Tagen ohne Aktivität gilt eine Gruppe als „ruhig“ (Vorgabe: 30) |
-| `Groups__CheckIntervalSeconds`, `Groups__JobEnabled` | Abstand der Prüfung auf ruhige Gruppen (Vorgabe: 3600) und Schalter für den Job |
-| `Media__RootPath` | Ordner für Anhänge (Vorgabe: `media` im API-Ordner, in Docker `/data/media` im Volume) |
-| `Media__MaxBytes`, `Media__ThumbnailPixels`, `Media__MaxPixels` | Größte Datei (Vorgabe 10 MB), Seitenlänge der Vorschau (480) und größte Bildpunktzahl (40 Mio.) |
-| `Messaging__EditWindowMinutes` | So lange nach dem Senden lässt sich eine Nachricht bearbeiten (Vorgabe: 15) |
-| `RateLimiting__MessagePermitLimit`, `RateLimiting__MessageWindowSeconds` | Nachrichten pro Nutzer und Zeitfenster (Vorgabe: 30 pro 60 Sekunden) |
-| `RateLimiting__ReportPermitLimit`, `RateLimiting__ReportWindowSeconds` | Meldungen pro Nutzer und Zeitfenster (Vorgabe: 10 pro 3600 Sekunden) |
-| `RateLimiting__SuggestionPermitLimit`, `RateLimiting__SuggestionWindowSeconds` | Interessen-Vorschläge pro Nutzer und Zeitfenster (Vorgabe: 10 pro 3600 Sekunden) |
+Die wichtigsten Einstellungen. Alle weiteren (Matching, Gruppen, Medien, Rate Limits) stehen in der [Konfigurationsreferenz](docs/documents.md#konfiguration). Geheimnisse gehören in Benutzergeheimnisse oder Umgebungsvariablen, nie ins Repository.
 
-## Datenbank-Migrationen
+| Einstellung | Wirkung | Vorgabe |
+|---|---|---|
+| `ConnectionStrings__Postgres` | PostgreSQL-Verbindung, lokal als Benutzergeheimnis | – (Pflicht) |
+| `Jwt__SigningKey` | Schlüssel für Zugriffstokens, mindestens 32 Zeichen | nur lokal gesetzt, in Produktion Pflicht |
+| `Auth__AllowedOrigins__0` | Erlaubte Web-Adresse für CORS und CSRF-Prüfung | – |
+| `Auth__CookieSecure` | Refresh-Cookie nur über HTTPS | `true` (lokal `false`) |
+| `Push__PublicKey`, `Push__PrivateKey` | VAPID-Schlüssel, `npm run push:keys` | – (ohne sie ist Push aus) |
+| `TEST_POSTGRES` | Zugang für die Tests, ohne Datenbankname | – (für Tests Pflicht) |
+
+## Entwicklung
+
+Aufbau des Repositories:
+
+```text
+apps/web/              Vue-3-Web-App (Vite, Pinia, Vue Router, Tailwind)
+packages/              Gemeinsame Pakete: ui, api-client, signalr-client, models, validation
+backend/               ASP.NET Core (.NET 10), Clean Architecture:
+                       Domain → Application → Infrastructure → Api, dazu Tests
+docs/                  Dokumentation, Entscheidungen (ADR), Architektur
+docker/                Dockerfiles und nginx-Konfiguration (ungetestet)
+```
+
+Befehle, jeweils im Repository-Stamm:
+
+```powershell
+npm test               # Frontend-Tests (Vitest)
+npm run typecheck      # TypeScript und vue-tsc
+npm run lint           # ESLint
+npm run format         # Prettier
+npm run test:backend   # xUnit gegen PostgreSQL (braucht TEST_POSTGRES)
+npm run test:e2e       # Playwright, startet API und Web selbst (braucht TEST_POSTGRES)
+```
+
+Für die Tests legst du `TEST_POSTGRES` einmalig an (Server, Benutzer und Passwort, **ohne** Datenbankname) und öffnest danach ein neues Terminal. Die Tests legen darin eigene Datenbanken an und löschen sie wieder:
+
+```powershell
+[Environment]::SetEnvironmentVariable("TEST_POSTGRES", "Host=localhost;Port=5432;Username=postgres;Password=DEIN-PASSWORT", "User")
+```
+
+Eine neue Migration:
 
 ```powershell
 cd backend
@@ -101,19 +107,29 @@ dotnet tool restore
 dotnet ef migrations add <Name> --project Messenger.Infrastructure --startup-project Messenger.Api --output-dir Persistence/Migrations
 ```
 
-## Docker
+## Dokumentation
 
-`docker-compose.yml` startet API und Web (nginx). Vorher `.env` aus `.env.example` erstellen. **Hinweis:** Die Docker-Dateien sind noch nicht getestet.
+- [Gesamtdokumentation](docs/documents.md): Architektur, Konfiguration, API-Referenz, Betrieb, Fehlerbehebung
+- [Chat und Nachrichten](docs/architecture/messaging.md), [Matching-Engine](docs/matching/matching-engine.md), [Gruppenrechte](docs/architecture/group-permissions.md)
+- [UML-Diagramme](docs/architecture/uml-diagramme.md)
+- [Architekturentscheidungen](docs/decisions/) (ADR-001 bis ADR-008)
+- [Abnahme Phase 6](docs/abnahme-phase-6.md) mit Bildern und offenen Punkten
 
-## Matching (Kurzfassung, Details in `docs/matching/matching-engine.md`)
+## Beitrag leisten
 
-Nach dem Onboarding wartet ein Nutzer im Pool. Ein Hintergrundjob (`MatchingBackgroundService`) ordnet Wartende bestehenden Gruppen zu und bildet aus dem Rest neue Gruppen, sobald genug passende Menschen da sind. Die Entscheidungen trifft die reine Matching-Engine, der Lauf speichert sie samt Gründen. Wer eine Gruppe verlassen hat, bekommt sie nie wieder zugeordnet.
+Eine Änderung ist fertig, wenn Tests und Lint grün sind, die Doku nachgeführt ist und eine Architekturentscheidung als ADR in `docs/decisions/` steht. Die Konventionen stehen in der [Gesamtdokumentation](docs/documents.md#konventionen).
 
-## Chat (Kurzfassung, Details in `docs/architecture/messaging.md`)
+## Hilfe und Support
 
-Jede Gruppe hat einen Gruppenchat. Private Unterhaltungen starten aus der Mitgliederliste einer gemeinsamen Gruppe. Nachrichten werden zuerst gespeichert und sind per REST abrufbar, SignalR (`/hubs/chat`) meldet nur Änderungen in Echtzeit. Jede Nachricht hat eine fortlaufende Nummer, über die ein Client nach einer Verbindungspause nachlädt. Wer eine Gruppe verlässt oder entfernt wird, verliert sofort den Zugriff auf deren Chat. In der Entwicklung leitet der Vite-Proxy `/hubs` per WebSocket an die API weiter.
+Das Repository ist noch nicht veröffentlicht, es gibt deshalb keinen Issue Tracker und keinen festen Support-Weg. Häufige Probleme und ihre Lösungen stehen unter [Fehlerbehebung](docs/documents.md#fehlerbehebung). Eine Kontaktadresse für Sicherheitsmeldungen fehlt noch.
 
-## Nicht Teil dieses Stands
+## Lizenz
 
-Suche, Push-Benachrichtigungen, Online-Status und Datenschutz-Einstellungen (Phase 6, Schritt 5 bis 7), Tauri-Desktop, Capacitor-Mobile, Multi-Device-Sync und Ende-zu-Ende-Verschlüsselung.
-Nachrichten sind **nicht** Ende-zu-Ende-verschlüsselt. E2E ist ein langfristiges Ziel (Phase 10).
+Noch nicht festgelegt. Bis eine `LICENSE`-Datei im Repository liegt, gilt: alle Rechte vorbehalten.
+
+## Grenzen
+
+- **Nur Web.** Desktop (Tauri), Mobile (Capacitor) und die Synchronisierung über mehrere Geräte sind noch nicht gebaut.
+- **Nicht Ende-zu-Ende-verschlüsselt.** Der Server sieht Nachrichten im Klartext. Verschlüsselung ist ein langfristiges Ziel.
+- **Nicht betriebsbereit.** Es fehlen HTTPS, Datensicherung, Virenscan für Anhänge und ein Moderationsteam für die ganze App. Die Docker-Dateien liegen bei, sind aber nie gestartet worden.
+- **Push** ist nur mit Chrome, Edge und Firefox gedacht. Safari ist ungeprüft.

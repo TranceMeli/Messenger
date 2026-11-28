@@ -33,6 +33,11 @@ public class RateLimitOptions
 
     public int SuggestionWindowSeconds { get; set; } = 3600;
 
+    /// <summary>Suchanfragen pro Nutzer und Zeitfenster.</summary>
+    public int SearchPermitLimit { get; set; } = 60;
+
+    public int SearchWindowSeconds { get; set; } = 60;
+
     /// <summary>Nachrichten pro Nutzer und Zeitfenster. Schützt vor Spam, lässt normales Schreiben unberührt.</summary>
     public int MessagePermitLimit { get; set; } = 30;
 

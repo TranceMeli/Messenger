@@ -55,6 +55,7 @@ vi.mock('@weeoo/signalr-client', () => ({
 
 import { useAuthStore } from './auth'
 import { useChatStore } from './chat'
+import { useSettingsStore } from './settings'
 
 const summary = (overrides: Partial<ConversationSummary> = {}): ConversationSummary => ({
   id: 'c1',
@@ -312,11 +313,44 @@ describe('chat store', () => {
     it('appends the next message directly', async () => {
       const chat = await setup([summary()], [dto(1), dto(2)])
       await chat.openConversation('c1')
+      mocks.messages.mockClear()
 
       await mocks.handlers!.onMessageCreated(event(3))
 
       expect(chat.thread('c1').messages.map((m) => m.seq)).toEqual([1, 2, 3])
-      expect(mocks.messages).toHaveBeenCalledTimes(1)
+      // Die nächste Nachricht kommt direkt aus dem Ereignis, ohne weiteren Abruf.
+      expect(mocks.messages).not.toHaveBeenCalled()
+    })
+
+    it('sets the unread divider right after loading, not only after the extra fetch', async () => {
+      const chat = await setup([summary({ lastReadSeq: 1, unreadCount: 1 })], [dto(1), dto(2)])
+      let finish: (v: unknown) => void = () => {}
+      mocks.messages
+        .mockResolvedValueOnce({ messages: [dto(1), dto(2)], hasMore: false, lastSeq: 2 })
+        .mockReturnValueOnce(new Promise((resolve) => (finish = resolve)))
+
+      const opening = chat.openConversation('c1')
+      await vi.advanceTimersByTimeAsync(10)
+
+      // Der Nachholabruf läuft noch, der Trenner steht schon (sonst springt die Liste später noch einmal nach unten).
+      expect(chat.thread('c1').loaded).toBe(true)
+      expect(chat.thread('c1').unreadBoundary).toBe(2)
+      finish({ messages: [], hasMore: false, lastSeq: 2 })
+      await opening
+      expect(chat.thread('c1').unreadBoundary).toBe(2)
+    })
+
+    it('fetches what arrived while the history was loading', async () => {
+      const chat = await setup([summary()], [dto(1)])
+      // Der erste Abruf kennt Nachricht 2 noch nicht. Sie entstand danach, ihr Ereignis kam vor dem Ende des Ladens.
+      mocks.messages
+        .mockResolvedValueOnce({ messages: [dto(1)], hasMore: false, lastSeq: 1 })
+        .mockResolvedValueOnce({ messages: [dto(2)], hasMore: false, lastSeq: 2 })
+
+      await chat.openConversation('c1')
+
+      expect(chat.thread('c1').messages.map((m) => m.seq)).toEqual([1, 2])
+      expect(mocks.messages).toHaveBeenLastCalledWith('c1', { afterSeq: 1, limit: 100 })
     })
 
     it('ignores messages it already has', async () => {
@@ -478,6 +512,46 @@ describe('chat store', () => {
       expect(chat.thread('c1').messages[0]).toMatchObject({ status: 'Read', readCount: 2 })
     })
 
+    it('does not announce typing while typing is switched off', async () => {
+      const chat = await setup([summary()], [])
+      const settings = useSettingsStore()
+
+      settings.settings.sendTyping = false
+      chat.typing('c1')
+      expect(mocks.typing).not.toHaveBeenCalled()
+
+      settings.settings.sendTyping = true
+      chat.typing('c1')
+      expect(mocks.typing).toHaveBeenCalledWith('c1')
+    })
+
+    it('reloads the status of own messages in open chats, also those shown as read, when receipts change', async () => {
+      const chat = await setup(
+        [summary()],
+        [dto(1, { isMine: true, senderId: 'me', status: 'Read', readCount: 2, recipientCount: 2 })],
+      )
+      await chat.openConversation('c1')
+      mocks.list.mockClear()
+      mocks.messages.mockResolvedValueOnce({
+        messages: [
+          dto(1, {
+            isMine: true,
+            senderId: 'me',
+            status: 'Delivered',
+            readCount: 0,
+            recipientCount: 2,
+          }),
+        ],
+        hasMore: false,
+        lastSeq: 1,
+      })
+
+      await chat.refreshAllStatuses()
+
+      expect(mocks.list).toHaveBeenCalled()
+      expect(chat.thread('c1').messages[0]).toMatchObject({ status: 'Delivered', readCount: 0 })
+    })
+
     it('shows who is typing for a few seconds and then forgets it', async () => {
       const chat = await setup()
 
@@ -547,6 +621,19 @@ describe('chat store', () => {
       expect(mocks.messages).toHaveBeenCalledWith('c1', { afterSeq: 1, limit: 100 })
       // Danach werden die neuesten Nachrichten noch einmal geholt, damit Bearbeitungen und Löschungen ankommen.
       expect(mocks.messages).toHaveBeenLastCalledWith('c1', { limit: 50 })
+      expect(chat.thread('c1').messages.map((m) => m.seq)).toEqual([1, 2])
+    })
+
+    it('also catches up on the first connection, for messages that arrived while the page was still connecting', async () => {
+      const chat = await setup([summary()], [dto(1)])
+      await chat.openConversation('c1')
+      mocks.messages.mockClear()
+      mocks.messages.mockResolvedValueOnce({ messages: [dto(2)], hasMore: false, lastSeq: 2 })
+
+      await mocks.handlers!.onConnected(false)
+
+      expect(mocks.messages).toHaveBeenCalledTimes(1)
+      expect(mocks.messages).toHaveBeenCalledWith('c1', { afterSeq: 1, limit: 100 })
       expect(chat.thread('c1').messages.map((m) => m.seq)).toEqual([1, 2])
     })
 
@@ -674,6 +761,56 @@ describe('chat store', () => {
   })
 
   describe('editing and deleting', () => {
+    it('lets a stale server answer neither undo a deletion nor an edit', async () => {
+      const chat = await setup(
+        [summary()],
+        [
+          dto(1, { isMine: true, senderId: 'me', body: 'Erst', status: 'Delivered' }),
+          dto(2, { isMine: true, senderId: 'me', body: 'Alt' }),
+        ],
+      )
+      await chat.openConversation('c1')
+      // Ein Statusabruf ging los, bevor Nachricht 1 gelöscht und Nachricht 2 bearbeitet wurde.
+      mocks.handlers!.onMessageDeleted({
+        conversationId: 'c1',
+        messageId: 'm1',
+        seq: 1,
+        byModeration: true,
+      })
+      mocks.editMessage.mockResolvedValue(
+        dto(2, { isMine: true, senderId: 'me', body: 'Neu', editedAt: '2026-11-26T09:10:00' }),
+      )
+      await chat.editMessage('c1', 2, 'Neu')
+      mocks.messages.mockResolvedValueOnce({
+        messages: [
+          dto(1, {
+            isMine: true,
+            senderId: 'me',
+            body: 'Erst',
+            status: 'Read',
+            readCount: 1,
+            recipientCount: 1,
+          }),
+          dto(2, {
+            isMine: true,
+            senderId: 'me',
+            body: 'Alt',
+            status: 'Read',
+            readCount: 1,
+            recipientCount: 1,
+          }),
+        ],
+        hasMore: false,
+        lastSeq: 2,
+      })
+
+      await chat.refreshAllStatuses()
+
+      const [first, second] = chat.thread('c1').messages
+      expect(first).toMatchObject({ isDeleted: true, body: '' })
+      expect(second).toMatchObject({ body: 'Neu', editedAt: '2026-11-26T09:10:00', status: 'Read' })
+    })
+
     const edited = (seq: number, body: string): ChatMessageDto =>
       dto(seq, { isMine: true, body, editedAt: '2026-11-26T09:10:00' })
 

@@ -576,6 +576,32 @@ public sealed class RealtimeTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Someone_with_typing_switched_off_sends_no_typing()
+    {
+        var t = await TrioAsync();
+        await t.B.Client.PutAsJsonAsync("/api/settings", new Messenger.Application.Profiles.UpdateSettingsRequest(true, false));
+
+        var sent = await t.B.Hub!.InvokeAsync<bool>("Typing", t.Chat);
+
+        Assert.False(sent);
+        await NoneAsync(t.A, "Typing");
+        await NoneAsync(t.C, "Typing");
+    }
+
+    [Fact]
+    public async Task Someone_with_typing_switched_off_does_not_see_the_typing_of_others()
+    {
+        var t = await TrioAsync();
+        await t.C.Client.PutAsJsonAsync("/api/settings", new Messenger.Application.Profiles.UpdateSettingsRequest(true, false));
+
+        var sent = await t.B.Hub!.InvokeAsync<bool>("Typing", t.Chat);
+
+        Assert.True(sent);
+        await NextAsync(t.A, "Typing");
+        await NoneAsync(t.C, "Typing");
+    }
+
+    [Fact]
     public async Task Typing_is_throttled_per_person_and_conversation()
     {
         var t = await TrioAsync();

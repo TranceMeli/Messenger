@@ -4,7 +4,7 @@ namespace Messenger.Domain.Safety;
 
 /// <summary>
 /// Meldung eines Mitglieds gegen ein anderes Mitglied einer Gruppe. Sichtbar ist sie nur für Moderatoren und Admins
-/// dieser Gruppe (Schritt 6). Die gemeldete Person erfährt weder Melder noch Wortlaut.
+/// dieser Gruppe. Die gemeldete Person erfährt weder, wer gemeldet hat, noch den Wortlaut.
 /// </summary>
 public class UserReport
 {
@@ -19,7 +19,7 @@ public class UserReport
 
     /// <summary>
     /// Die gemeldete Nachricht, falls die Meldung von einer Nachricht ausging. Der Text wird zum Meldezeitpunkt kopiert,
-    /// damit spätere Änderungen (Phase 6: Bearbeiten und Löschen) die Beweislage nicht verändern.
+    /// damit Bearbeiten und Löschen der Nachricht die Beweislage nicht verändern.
     /// </summary>
     public Guid? MessageId { get; set; }
 

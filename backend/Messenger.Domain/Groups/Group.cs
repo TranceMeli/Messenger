@@ -15,7 +15,7 @@ public class Group
     /// <summary>Modus, in dem die Gruppe gebildet wurde. Bestimmt, wie neue Mitglieder dazu bewertet werden.</summary>
     public MatchingMode Mode { get; set; }
 
-    /// <summary>Richtwert für die Größe, keine harte Grenze (Prompt 2.3).</summary>
+    /// <summary>Richtwert für die Größe, keine harte Grenze. Eine Gruppe darf bis <c>MaxMemberFactor</c> mal so groß werden.</summary>
     public int TargetSize { get; set; }
 
     public GroupStatus Status { get; set; } = GroupStatus.Active;

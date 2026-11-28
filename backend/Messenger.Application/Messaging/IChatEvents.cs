@@ -34,10 +34,14 @@ public sealed record StatusChangedEvent(Guid ConversationId, Guid ReaderId, long
 public sealed record TypingEvent(Guid ConversationId, Guid UserId, string DisplayName);
 
 /// <param name="Reason">
-/// „Joined“ (du bist einer Gruppe beigetreten), „Revoked“ (du hast keinen Zugriff mehr: Austritt oder Entfernung),
-/// „MembersChanged“ (die Mitglieder deiner Gruppe haben sich geändert), „WritingChanged“ (eine private Unterhaltung ist
-/// jetzt anders beschreibbar), „ListChanged“ (Archiv oder Anheftung haben sich geändert, etwa durch ein anderes Gerät oder
-/// weil eine neue Nachricht einen Chat aus dem Archiv geholt hat). Der Client lädt dann die Chat-Liste neu.
+/// Was sich geändert hat. Der Client lädt danach die Chat-Liste neu.
+/// <list type="bullet">
+/// <item><c>Joined</c>: Du bist einer Gruppe beigetreten.</item>
+/// <item><c>Revoked</c>: Du hast keinen Zugriff mehr (Austritt oder Entfernung).</item>
+/// <item><c>MembersChanged</c>: Die Mitglieder deiner Gruppe haben sich geändert.</item>
+/// <item><c>WritingChanged</c>: Eine private Unterhaltung ist jetzt anders beschreibbar.</item>
+/// <item><c>ListChanged</c>: Archiv oder Anheftung haben sich geändert (anderes Gerät, oder eine neue Nachricht holte den Chat aus dem Archiv).</item>
+/// </list>
 /// </param>
 public sealed record ConversationChangedEvent(Guid? ConversationId, Guid? GroupId, string Reason);
 

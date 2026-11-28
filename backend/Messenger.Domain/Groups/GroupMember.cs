@@ -1,8 +1,8 @@
 namespace Messenger.Domain.Groups;
 
 /// <summary>
-/// Mitgliedschaft in einer Gruppe. Austritte löschen nichts, sondern setzen Status und Austrittsdatum,
-/// damit die Historie nachvollziehbar bleibt (Prompt 5.2).
+/// Mitgliedschaft in einer Gruppe. Ein Austritt löscht nichts: Status und Austrittsdatum werden gesetzt, damit die
+/// Historie nachvollziehbar bleibt.
 /// </summary>
 public class GroupMember
 {

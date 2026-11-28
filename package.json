@@ -11,6 +11,7 @@
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "dev:web": "npm run dev -w @weeoo/web",
+    "push:keys": "node scripts/push-keys.mjs",
     "dev:api": "dotnet run --project backend/Messenger.Api --launch-profile http",
     "build:web": "npm run build -w @weeoo/web",
     "test": "npm run test --workspaces --if-present",

@@ -8,9 +8,8 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
 COPY --from=build /app/publish .
 
-# SQLite-Datei liegt im Volume /data (siehe docker-compose.yml).
+# Die Datenbankverbindung (ConnectionStrings__Postgres) setzt docker-compose.yml, Medien liegen im Volume /data.
 ENV ASPNETCORE_URLS=http://+:8080 \
-    ConnectionStrings__Default="Data Source=/data/weeoo.db" \
     Database__MigrateOnStartup=true \
     Media__RootPath=/data/media \
     Https__RedirectEnabled=false

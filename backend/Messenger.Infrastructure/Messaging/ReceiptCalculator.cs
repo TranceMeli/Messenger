@@ -2,13 +2,14 @@ using Messenger.Application.Messaging;
 using Messenger.Domain.Groups;
 using Messenger.Domain.Messaging;
 using Messenger.Infrastructure.Persistence;
+using Messenger.Infrastructure.Profiles;
 using Microsoft.EntityFrameworkCore;
 
 namespace Messenger.Infrastructure.Messaging;
 
 /// <summary>
 /// Berechnet aus den Zeigern der Empfänger, wie weit eine eigene Nachricht gekommen ist. Statt einer Zeile pro
-/// Nachricht und Empfänger genügt der Vergleich mit <c>LastDeliveredSeq</c> und <c>LastReadSeq</c>.
+/// Nachricht und Empfänger genügt der Vergleich mit <c>LastDeliveredSeq</c> und <c>LastReadSharedSeq</c>.
 /// </summary>
 internal sealed class ReceiptCalculator(AppDbContext db)
 {
@@ -17,10 +18,16 @@ internal sealed class ReceiptCalculator(AppDbContext db)
     public sealed record Outcome(string Status, int ReadCount, int RecipientCount);
 
     /// <summary>
-    /// Die Empfänger einer Nachricht des <paramref name="sender"/>: bei Gruppen alle aktiven Mitglieder außer ihm,
-    /// bei privaten Unterhaltungen die andere Person. Wer den Absender blockiert hat, zählt nicht mit, damit weder
-    /// sein Leseverhalten noch die Blockade nach außen sichtbar wird.
+    /// Die Empfänger einer Nachricht des <paramref name="sender"/> mit ihrem Stand: bei Gruppen alle aktiven Mitglieder
+    /// außer ihm, bei privaten Unterhaltungen die andere Person.
     /// </summary>
+    /// <remarks>
+    /// <list type="bullet">
+    /// <item>Wer den Absender blockiert hat, zählt nicht mit. So wird weder sein Leseverhalten noch die Blockade sichtbar.</item>
+    /// <item>Als gelesen gilt, was der Empfänger bestätigt hat (<c>LastReadSharedSeq</c>).</item>
+    /// <item>Hat der Absender selbst Lesebestätigungen abgeschaltet, sieht er nie jemanden als gelesen, nur als zugestellt.</item>
+    /// </list>
+    /// </remarks>
     public async Task<IReadOnlyList<Recipient>> RecipientsAsync(ConversationAccess access, Guid sender, CancellationToken ct)
     {
         List<(Guid UserId, DateTime? JoinedAt)> people;
@@ -50,11 +57,12 @@ internal sealed class ReceiptCalculator(AppDbContext db)
         var pointers = await db.ConversationMembers.AsNoTracking()
             .Where(m => m.ConversationId == access.ConversationId && ids.Contains(m.UserId))
             .ToDictionaryAsync(m => m.UserId, ct);
+        var viewerSeesReads = !(await SettingsService.WithoutReceiptsAsync(db, [sender], ct)).Contains(sender);
 
         return people
             .Where(p => !blockers.Contains(p.UserId))
             .Select(p => pointers.TryGetValue(p.UserId, out var m)
-                ? new Recipient(p.UserId, p.JoinedAt, m.LastDeliveredSeq, m.LastReadSeq)
+                ? new Recipient(p.UserId, p.JoinedAt, m.LastDeliveredSeq, viewerSeesReads ? m.LastReadSharedSeq : 0)
                 : new Recipient(p.UserId, p.JoinedAt, 0, 0))
             .ToList();
     }

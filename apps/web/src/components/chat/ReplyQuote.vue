@@ -18,6 +18,8 @@ const note = computed(() => {
   return null
 })
 
+// Der Name des Knopfs entsteht aus seinem sichtbaren Text (Name, Zitat) und dem versteckten Hinweis, damit er zum Sichtbaren
+// passt (WCAG 2.5.3, „Beschriftung im Namen“). Ein eigenes aria-label tat das nicht.
 const canJump = computed(() => !props.reply.unavailable && !props.reply.isDeleted)
 </script>
 
@@ -27,7 +29,6 @@ const canJump = computed(() => !props.reply.unavailable && !props.reply.isDelete
     :type="canJump ? 'button' : undefined"
     class="mb-1.5 block w-full min-w-0 rounded-md border-l-[3px] border-primary bg-black/5 px-2 py-1 text-left"
     :class="canJump ? 'min-h-11 cursor-pointer hover:bg-black/10' : ''"
-    :aria-label="canJump ? `Zur Nachricht von ${name} springen: ${reply.text}` : `Zitat: ${note}`"
     data-testid="reply-quote"
     @click="canJump && emit('jump', reply.seq)"
   >
@@ -38,8 +39,9 @@ const canJump = computed(() => !props.reply.unavailable && !props.reply.isDelete
       data-testid="reply-quote-note"
       >{{ note }}</span
     >
-    <span v-else class="block truncate text-[13px] text-fg-2" data-testid="reply-quote-text">{{
+    <span v-else class="block truncate text-[13px] text-fg" data-testid="reply-quote-text">{{
       reply.text
     }}</span>
+    <span v-if="canJump" class="sr-only">, zur Nachricht springen</span>
   </component>
 </template>

@@ -5,7 +5,7 @@ Diese Dokumentation beschreibt **WeeOo**: Zweck, Architektur, Installation, Betr
 > **Zielgruppe:** Entwickler:innen, Betreiber:innen und Contributor:innen  
 > **Projektversion:** `0.1.0` (Web-Version, noch nicht veröffentlicht)  
 > **Letzte Aktualisierung:** 2026-11-27  
-> **Stand der Umsetzung:** Phase 1 bis 5 und der Nachtrag zu Phase 3 sind fertig. Von Phase 6 sind Schritt 1 bis 4 fertig (Bearbeiten und Löschen, Antworten und Reaktionen, Medien, Archiv und Anheften mit Emoji-Knopf). Offen sind Suche, Einstellungen und Datenschutz, Push sowie die Gesamtprüfung der Phase.
+> **Stand der Umsetzung:** Phase 1 bis 5 und der Nachtrag zu Phase 3 sind fertig. Phase 6 ist für die Webversion abgenommen (Bearbeiten und Löschen, Antworten und Reaktionen, Medien, Archiv und Anheften mit Emoji-Knopf, Suche, Einstellungen und Datenschutz, Push, dazu der Wechsel auf PostgreSQL), siehe [Abnahme Phase 6](abnahme-phase-6.md). Die Betriebsreife (Schritt 8) ist zurückgestellt, WeeOo läuft vorerst nur lokal.
 
 ## Überblick
 
@@ -17,7 +17,6 @@ WeeOo ist ein Community-Messenger, der Menschen anhand ihrer Interessen und Ziel
 - **Was es nicht leistet:**
   - Nachrichten sind **nicht Ende-zu-Ende-verschlüsselt** (Ziel für Phase 10). Der Server kann sie lesen.
   - Es gibt noch keine Desktop-App (Phase 7), keine Mobile-App (Phase 8) und keine Synchronisierung mit Offline-Betrieb (Phase 9).
-  - Es gibt noch keine Suche, keine Push-Benachrichtigungen, keine Datenschutz-Einstellungen und keinen Online-Status (Phase 6, Schritt 5 bis 7).
   - Es gibt kein App-weites Moderationsteam. Meldungen gegen Admins einer Gruppe kann niemand entscheiden.
   - Kein Virenscan für Anhänge. Dokumente werden deshalb heruntergeladen und nie im Browser ausgeführt.
   - Die Docker-Dateien sind **noch nicht getestet**.
@@ -43,7 +42,7 @@ Tutorials und How-to-Guides richten sich an Handlungen, Referenz und Erklärunge
 - [.NET SDK 10](https://dotnet.microsoft.com/download)
 - [Node.js](https://nodejs.org/) 22 oder neuer (getestet mit 24)
 - Für die E2E-Tests: einmalig `npx playwright install chromium`
-- Keine Datenbank-Installation nötig: WeeOo nutzt SQLite, die API legt die Datei selbst an
+- PostgreSQL (getestet mit 19), siehe [Datenbank einrichten](#datenbank-einrichten-postgresql)
 
 ### Installation
 
@@ -69,7 +68,7 @@ API: http://localhost:5272
 Web: http://localhost:5173   <- im Browser öffnen
 ```
 
-Öffne die Web-Adresse im Browser. Beim ersten Start legt die API die SQLite-Datei `weeoo.db` an und wendet die Migrationen an. In der Umgebung `Development` entstehen außerdem Testkonten (siehe [Testkonten](#testkonten-nur-entwicklung)).
+Öffne die Web-Adresse im Browser. Beim ersten Start wendet die API die Migrationen auf die Datenbank `weeoo` an. In der Umgebung `Development` entstehen außerdem Testkonten (siehe [Testkonten](#testkonten-nur-entwicklung)).
 
 ### Testkonten (nur Entwicklung)
 
@@ -104,7 +103,7 @@ E-Mail und Passwort der Testkonten stehen im Abschnitt `Seed` der Datei `backend
 +-----------+-----------------------------+----------------+
             |                             |
             v                             v
-   SQLite (weeoo.db)            Medienordner (Anhänge)
+   PostgreSQL (weeoo)           Medienordner (Anhänge)
 ```
 
 Abhängigkeiten laufen nur nach innen: `Api` → `Infrastructure` → `Application` → `Domain`. Die Domäne kennt weder Datenbank noch Web.
@@ -148,6 +147,7 @@ Weitere Abläufe stehen in [Chat und Nachrichten](architecture/messaging.md) und
 | [ADR-005](decisions/ADR-005-phase-5-messaging.md) | Chat, Echtzeit, Status |
 | [ADR-006](decisions/ADR-006-phase-3-nachtrag.md) | Matching-Seite, vorgeschlagene Interessen |
 | [ADR-007](decisions/ADR-007-phase-6-chat-funktionen.md) | Phase 6: Bearbeiten, Reaktionen, Medien, Archiv, Suche, Push |
+| [ADR-008](decisions/ADR-008-postgresql.md) | Wechsel der Datenbank auf PostgreSQL |
 
 ## Konfiguration
 
@@ -158,7 +158,7 @@ Einstellungen stehen in `appsettings.json` und `appsettings.Development.json` od
 | `Jwt__SigningKey` | In Produktion ja | – | Signierschlüssel der Tokens, mindestens 32 Zeichen, nie einchecken |
 | `Auth__CookieSecure` | In Produktion ja | `true` | Refresh-Cookie nur über HTTPS. Lokal über http auf `false` |
 | `Auth__AllowedOrigins__0` | Ja | – | Erlaubte Web-Origin für CORS und die CSRF-Prüfung |
-| `ConnectionStrings__Default` | Ja | – | SQLite-Datei, zum Beispiel `Data Source=weeoo.db` |
+| `ConnectionStrings__Postgres` | Ja | – | PostgreSQL-Verbindung, zum Beispiel `Host=localhost;Database=weeoo;Username=postgres;Password=…`. Lokal als Benutzergeheimnis, im Betrieb als Umgebungsvariable |
 | `Database__MigrateOnStartup` | Nein | `false` | Migrationen beim Start anwenden (Entwicklung und Docker `true`) |
 | `Seed__Enabled` | Nein | `false` | Testkonten anlegen (nur in `Development`) |
 | `Matching__JobEnabled` | Nein | `true` | Matching-Hintergrundjob an oder aus |
@@ -179,6 +179,10 @@ Einstellungen stehen in `appsettings.json` und `appsettings.Development.json` od
 | `RateLimiting__MessagePermitLimit`, `…WindowSeconds` | Nein | `30` pro `60` | Nachrichten, Uploads, Reaktionen und Änderungen pro Nutzer |
 | `RateLimiting__ReportPermitLimit`, `…WindowSeconds` | Nein | `10` pro `3600` | Meldungen pro Nutzer |
 | `RateLimiting__SuggestionPermitLimit`, `…WindowSeconds` | Nein | `10` pro `3600` | Interessen-Vorschläge pro Nutzer |
+| `RateLimiting__SearchPermitLimit`, `…WindowSeconds` | Nein | `60` pro `60` | Suchanfragen pro Nutzer |
+| `Push__PublicKey`, `Push__PrivateKey` | Für Push | – | VAPID-Schlüssel für Mitteilungen. Lokal: `npm run push:keys` (Benutzergeheimnis). Ohne Schlüssel ist Push aus |
+| `Push__Subject` | Nein | `https://localhost` | Kontakt für die Push-Dienste, im Betrieb eine echte Adresse (`mailto:` oder https) |
+| `Push__TimeToLiveSeconds` | Nein | `3600` | Wie lange ein Push-Dienst eine Mitteilung für ein ausgeschaltetes Gerät aufhebt |
 
 ### Beispiel: Umgebungsvariablen für einen lokalen Lauf ohne HTTPS
 
@@ -187,7 +191,7 @@ $env:ASPNETCORE_ENVIRONMENT = 'Development'
 $env:Jwt__SigningKey = 'ein-langer-zufaelliger-schluessel-mit-mindestens-32-zeichen'
 $env:Auth__CookieSecure = 'false'
 $env:Auth__AllowedOrigins__0 = 'http://localhost:5173'
-$env:ConnectionStrings__Default = 'Data Source=weeoo.db'
+$env:ConnectionStrings__Postgres = 'Host=localhost;Database=weeoo;Username=postgres;Password=DEIN-PASSWORT'
 $env:Database__MigrateOnStartup = 'true'
 dotnet run --project backend/Messenger.Api --launch-profile http
 ```
@@ -213,7 +217,7 @@ copy .env.example .env      # danach JWT_SIGNING_KEY setzen (mindestens 32 Zeich
 docker compose up --build
 ```
 
-`docker-compose.yml` startet die API (Port 8080 im Compose-Netz, SQLite und Medien im Volume `weeoo-data` unter `/data`) und die Web-App mit nginx (Port 8080 nach außen). nginx leitet `/api/` und `/hubs/` (WebSocket) an die API weiter und erlaubt Uploads bis 12 MB.
+`docker-compose.yml` startet die API (Port 8080 im Compose-Netz, Medien im Volume `weeoo-data` unter `/data`), einen PostgreSQL-Dienst `db` (Volume `weeoo-db`, Passwort aus `POSTGRES_PASSWORD` in der `.env`) und die Web-App mit nginx (Port 8080 nach außen). nginx leitet `/api/` und `/hubs/` (WebSocket) an die API weiter und erlaubt Uploads bis 12 MB.
 
 Vor einem echten Betrieb nötig, aber noch nicht umgesetzt: HTTPS, ein Reverse Proxy mit Zertifikat, eine Datensicherung und ein Virenscan für Anhänge.
 
@@ -236,7 +240,32 @@ docker compose logs -f api
 
 ### Datensicherung und Wiederherstellung
 
-Zum Stand einer Installation gehören **zwei** Dinge: die SQLite-Datei (`weeoo.db`) und der Medienordner (`Media__RootPath`). Sichere beides zusammen, sonst zeigen wiederhergestellte Nachrichten ins Leere (Anhang in der Datenbank, Datei fehlt).
+Zum Stand einer Installation gehören **zwei** Dinge: die PostgreSQL-Datenbank (Sicherung mit `pg_dump`) und der Medienordner (`Media__RootPath`). Sichere beides zusammen, sonst zeigen wiederhergestellte Nachrichten ins Leere (Anhang in der Datenbank, Datei fehlt).
+
+### Datenbank einrichten (PostgreSQL)
+
+WeeOo braucht PostgreSQL (ADR-008). Entwickelt und getestet ist es mit Version 19.
+
+1. PostgreSQL installieren (Windows: `winget install PostgreSQL.PostgreSQL` oder der Installer von postgresql.org) und das Passwort für den Benutzer `postgres` merken.
+2. Die Datenbanken anlegen (Entwicklung und, falls ihr die Tests nutzt, nichts weiter, die Tests legen ihre eigenen an):
+
+```powershell
+psql -U postgres -c "CREATE DATABASE weeoo;"
+```
+
+3. Die Verbindung als **Benutzergeheimnis** setzen. Es liegt außerhalb des Projekts und kommt nie ins Git. Das Passwort steht nicht in Dateien des Repositorys:
+
+```powershell
+dotnet user-secrets set "ConnectionStrings:Postgres" "Host=localhost;Port=5432;Database=weeoo;Username=postgres;Password=DEIN-PASSWORT" --project backend/Messenger.Api
+```
+
+4. Für die Tests (Backend und E2E) eine Umgebungsvariable **ohne Datenbankname** setzen und danach ein neues Terminal öffnen. Die Tests legen darin eigene Datenbanken an und löschen sie wieder (`weeoo_t_…`, `weeoo_e2e_…`, `weeoo_test_template`):
+
+```powershell
+[Environment]::SetEnvironmentVariable("TEST_POSTGRES", "Host=localhost;Port=5432;Username=postgres;Password=DEIN-PASSWORT", "User")
+```
+
+Der Benutzer braucht das Recht, Datenbanken anzulegen (`postgres` hat es). Die Erweiterung `unaccent` legt die Migration an, sie ist ab PostgreSQL 13 ohne Superuser erlaubt.
 
 ### Datenbank-Migrationen
 
@@ -268,6 +297,9 @@ Alle Endpunkte außer `register`, `login`, `refresh`, `health` und `version` ver
 | Sicherheit | `GET /api/blocks`, `PUT/DELETE /api/blocks/{userId}`, `POST /api/groups/{id}/members/{userId}/report` | Blockieren und Personen melden |
 | Moderation | `GET /api/groups/{id}/reports`, `POST …/reports/{reportId}/decision`, `GET /api/notices`, `POST …/{id}/acknowledge` | Meldungen entscheiden, Hinweise quittieren |
 | Chat-Liste | `GET /api/conversations`, `POST /api/conversations/direct` | Liste, private Unterhaltung starten |
+| Einstellungen | `GET/PUT /api/settings` | Lesebestätigungen und Tippanzeige an oder aus |
+| Push | `GET /api/push/config`, `PUT /api/push/subscription`, `POST /api/push/subscription/remove`, `POST /api/push/test` | Mitteilungen auf diesem Gerät ein- und ausschalten, Testmitteilung |
+| Suche | `GET /api/search?q=…&type=all\|groups\|direct&limit=` | Chats und Nachrichten durchsuchen (PostgreSQL-Volltextsuche) |
 | Verlauf | `GET /api/conversations/{id}/messages?before=&afterSeq=&limit=` | Blättern und Nachladen |
 | Senden | `POST /api/conversations/{id}/messages` | Text, optional als Antwort |
 | Dateien | `POST /api/conversations/{id}/attachments`, `GET …/messages/{seq}/attachment[?thumbnail=true]` | Hochladen und Laden |
@@ -379,14 +411,14 @@ npm run dev
 ### Tests ausführen
 
 ```powershell
-npm test               # Frontend-Unit-Tests (Vitest), aktuell 522
+npm test               # Frontend-Unit-Tests (Vitest), aktuell 567
 npm run typecheck      # TypeScript und vue-tsc
 npm run lint           # ESLint
-npm run test:backend   # xUnit mit Integrationstests gegen die echte API, aktuell 773
-npm run test:e2e       # Playwright, startet API und Web selbst mit frischer Datenbank, aktuell 31
+npm run test:backend   # xUnit mit Integrationstests gegen die echte API und PostgreSQL, aktuell 844
+npm run test:e2e       # Playwright, startet API und Web selbst mit frischer Datenbank, aktuell 33
 ```
 
-- Backend-Tests laufen gegen eine frische SQLite-Datei je Test und einen eigenen Medienordner. Echtzeit-Tests nutzen echte SignalR-Verbindungen (Long Polling).
+- Backend-Tests laufen gegen eine frische PostgreSQL-Datenbank je Test (Klon einer einmal migrierten Vorlage, Zugang über `TEST_POSTGRES`) und einen eigenen Medienordner. Echtzeit-Tests nutzen echte SignalR-Verbindungen (Long Polling).
 - Die E2E-Tests wählen freie Ports selbst, legen eigene Konten an und räumen den Matching-Pool am Ende auf. Der Lauf erzeugt einen HTML-Bericht (`apps/web/playwright-report/`, öffnen mit `npx playwright show-report`) und ein Bild je Test (`apps/web/test-results/`).
 - Das Skript `e2e/screenshots.spec.ts` läuft nur mit `SCREENSHOTS=1` und erzeugt die Bilder unter `docs/screenshots/`.
 
@@ -446,6 +478,7 @@ Kurzfassung des Sicherheitskonzepts:
 - [Gruppenrechte](architecture/group-permissions.md)
 - [Blockieren und Melden](architecture/blocking-and-reporting.md)
 - [UML-Diagramme](architecture/uml-diagramme.md): Datenmodell und Abläufe
+- [Abnahme Phase 6](abnahme-phase-6.md): Ergebnis der Gesamtprüfung mit Bildern und offenen Punkten
 - [Matching-Engine](matching/matching-engine.md)
-- [Architekturentscheidungen](decisions/ADR-007-phase-6-chat-funktionen.md): ADR-001 bis ADR-007 im Ordner `docs/decisions/`
+- [Architekturentscheidungen](decisions/ADR-007-phase-6-chat-funktionen.md): ADR-001 bis ADR-008 im Ordner `docs/decisions/`
 - [Screenshots](screenshots/): Seite „Matching“ in vier Varianten

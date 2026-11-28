@@ -1,8 +1,8 @@
 namespace Messenger.Domain.Matching.Engine;
 
 /// <summary>
-/// Konfigurierbare Werte der Matching-Engine (Prompt 4.2: „Gewichtungen müssen konfigurierbar sein“).
-/// Die Vorgaben stammen aus dem Produktkonzept und ADR-003. Die Infrastruktur bindet sie später an die Konfiguration.
+/// Konfigurierbare Werte der Matching-Engine (Gewichte, Schwellen, Gruppengrößen). Die Vorgaben stammen aus ADR-003.
+/// Die Infrastruktur bindet sie an den Konfigurationsabschnitt „Matching“.
 /// </summary>
 public sealed class MatchingOptions
 {
@@ -11,7 +11,7 @@ public sealed class MatchingOptions
 
     /// <summary>
     /// Eine Gruppe mit weniger aktiven Mitgliedern gilt als „sucht Mitglieder“ und wird beim Matching vor allen
-    /// anderen aufgefüllt (ADR-004). Sie bleibt trotzdem bestehen, es wird nichts aufgelöst (Prompt 2.4).
+    /// anderen aufgefüllt (ADR-004). Sie bleibt trotzdem bestehen, es wird nichts aufgelöst.
     /// </summary>
     public int MinActiveMembers { get; set; } = 3;
 
@@ -26,7 +26,7 @@ public sealed class MatchingOptions
 
     /// <summary>
     /// Eine Gruppe nimmt neue Mitglieder nur bis zu diesem Vielfachen ihres Größenrichtwerts auf.
-    /// Der Richtwert ist keine harte Grenze (Prompt 2.3), unbegrenztes Wachstum soll aber auch nicht möglich sein.
+    /// Der Richtwert ist keine harte Grenze, unbegrenzt wachsen soll eine Gruppe aber auch nicht.
     /// </summary>
     public double MaxMemberFactor { get; set; } = 1.5;
 
@@ -39,7 +39,7 @@ public sealed class MatchingOptions
     /// </summary>
     public int InterestNormalizationCap { get; set; } = 5;
 
-    /// <summary>Komplementäres und Entdeckungs-Matching brauchen mindestens diese gemeinsame Basis (Prompt 4.1 D und E).</summary>
+    /// <summary>Mindestmaß an gemeinsamen Interessen für die Modi „Ergänzend“ und „Entdeckung“.</summary>
     public double MinSharedBase { get; set; } = 0.15;
 
     /// <summary>Größte Gruppe, die noch als „klein“ gilt (Richtwert 3–5).</summary>

@@ -1,8 +1,8 @@
 namespace Messenger.Domain.Groups;
 
 /// <summary>
-/// Alles, was ein Mitglied in einer Gruppe tun darf oder nicht. Die Zuordnung zu Rollen steht ausschließlich in
-/// <see cref="GroupPermissions"/>. Endpunkte prüfen Rechte, nie Rollen direkt (Prompt 5.4).
+/// Alles, was ein Mitglied in einer Gruppe tun darf oder nicht. Welche Rolle welches Recht hat, steht ausschließlich in
+/// <see cref="GroupPermissions"/>. Endpunkte prüfen Rechte, nie Rollen direkt.
 /// </summary>
 public enum GroupPermission
 {

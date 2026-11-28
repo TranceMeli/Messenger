@@ -16,6 +16,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<UserProfile> UserProfiles => Set<UserProfile>();
     public DbSet<Device> Devices => Set<Device>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<UserSettings> UserSettings => Set<UserSettings>();
+    public DbSet<PushSubscription> PushSubscriptions => Set<PushSubscription>();
 
     // Matching
     public DbSet<InterestCategory> InterestCategories => Set<InterestCategory>();

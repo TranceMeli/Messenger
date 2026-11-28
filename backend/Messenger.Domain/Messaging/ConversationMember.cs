@@ -17,6 +17,13 @@ public class ConversationMember
     /// <summary>Alles bis zu dieser Nummer hat der Nutzer gelesen.</summary>
     public long LastReadSeq { get; set; }
 
+    /// <summary>
+    /// Bis wohin andere sehen, dass der Nutzer gelesen hat. Folgt <see cref="LastReadSeq"/>, solange der Nutzer
+    /// Lesebestätigungen sendet, und bleibt stehen, solange er sie abgeschaltet hat. So bleiben bereits gesendete
+    /// Bestätigungen bestehen, und neue entstehen nicht. Der eigene Ungelesen-Zähler nutzt immer <see cref="LastReadSeq"/>.
+    /// </summary>
+    public long LastReadSharedSeq { get; set; }
+
     /// <summary>Nur für private Unterhaltungen. Gruppenchats nutzen <c>GroupMember.IsMuted</c>.</summary>
     public bool IsMuted { get; set; }
 

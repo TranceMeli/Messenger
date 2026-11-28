@@ -5,7 +5,7 @@ namespace Messenger.Domain.Matching.Engine;
 /// <param name="Mode">Modus des ersten Mitglieds, in dem die Gruppe gebildet wurde.</param>
 /// <param name="TargetSize">Größenrichtwert der neuen Gruppe.</param>
 /// <param name="SharedInterestIds">Gemeinsame Interessen, stärkste zuerst. Grundlage für den Gruppennamen.</param>
-/// <param name="DominantCategoryId">Wichtigster Themenbereich. Daraus wird später die Themenfarbe abgeleitet.</param>
+/// <param name="DominantCategoryId">Wichtigster Themenbereich. Daraus ergibt sich die Themenfarbe der Gruppe.</param>
 /// <param name="MemberScores">Für jedes Mitglied die Bewertung gegen den Rest. Sie liefert die Gründe der Zuordnung.</param>
 public sealed record GroupProposal(
     IReadOnlyList<Guid> MemberIds,
