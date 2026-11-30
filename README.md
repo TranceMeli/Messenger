@@ -1,105 +1,119 @@
 # WeeOo
 
-WeeOo ist ein Community-Messenger, der Menschen anhand ihrer Interessen und Ziele automatisch in kleine, dauerhafte Gruppen führt. Wer sich anmeldet, wählt Interessen, und ein Matching-Dienst ordnet die Person einer passenden Gruppe zu oder bildet mit anderen eine neue. Niemand muss selbst Gruppen suchen oder gründen.
+[Deutsch](README-de.md) · **English**
 
-**Stand:** Die Web-Version ist bis einschließlich Phase 6 fertig und abgenommen ([Abnahmebericht](docs/abnahme-phase-6.md)). WeeOo läuft vorerst nur lokal, ein Betrieb für andere ist noch nicht vorbereitet. Was fehlt, steht unter [Grenzen](#grenzen).
+WeeOo is a community messenger that automatically places people in small, lasting groups based on their interests and goals. You sign up, pick interests, and a matching service puts you into a suitable group or forms a new one with others. Nobody has to search for or create groups.
+
+**Status:** The web version is complete and accepted up to and including phase 6 ([acceptance report](docs/abnahme-phase-6.md), in German). WeeOo currently runs locally only. Running it for other people is not prepared yet. See [Limitations](#limitations) for what is missing.
+
+| Pick interests | Matched into a group, with reasons |
+|---|---|
+| ![Onboarding: choosing interests](docs/screenshots/readme/onboarding.png) | ![My groups: why you are in this group](docs/screenshots/readme/groups.png) |
+
+![Group chat with member list](docs/screenshots/readme/chat-light.png)
 
 ## Features
 
-- **Matching:** Automatische Zuordnung zu Gruppen nach Interessen, Zielen und Vorlieben, mit nachvollziehbaren Gründen („Warum bin ich hier?“).
-- **Gruppen:** Rollen (Mitglied, Moderator, Admin), Verlassen, Blockieren, Melden und Moderation. Die Rechte prüft immer der Server.
-- **Chat in Echtzeit:** Gruppenchats und private Unterhaltungen, Lese- und Zustellstatus, Tippanzeige, Nachrichten bearbeiten und für alle löschen, Antworten mit Zitat, Reaktionen, Bilder und Dateien, Archiv und Anheften.
-- **Suche** in Chats, Namen und Dateinamen, mit Sprung zur Nachricht.
-- **Datenschutz:** Lesebestätigungen und Tippanzeige abschaltbar, „Zuletzt online“ nur nach Freigabe und nur auf den Tag genau.
-- **Push-Mitteilungen** im Browser (Web Push), ohne Nachrichtentext.
-- **Deutsch und English:** Die Sprache wählst du im Kopf jeder Seite oder in den Einstellungen. Sie gilt sofort, auch für Fehlermeldungen vom Server und Mitteilungen, und folgt dir auf andere Geräte. Dazu Hell und Dunkel, auch in Handybreite.
+- **Matching:** Automatic placement into groups by interests, goals and preferences, with understandable reasons ("Why am I here?").
+- **Groups:** Roles (member, moderator, admin), leaving, blocking, reporting and moderation. The server always enforces permissions.
+- **Real-time chat:** Group chats and private conversations, delivery and read status, typing indicator, edit and delete for everyone, replies with quotes, reactions, images and files, archive and pinning.
+- **Search** across chats, names and file names, with a jump to the message.
+- **Privacy:** Read receipts and typing indicator can be turned off. "Last online" only on opt-in and only to the day.
+- **Push notifications** in the browser (Web Push), never containing the message text.
+- **German and English:** Pick the language in the page header or in the settings. It applies instantly, including server error messages and notifications, and follows you to other devices. Light and dark themes, also on narrow screens.
 
-## Voraussetzungen
+| Search with highlighted match | Dark theme | Mobile |
+|---|---|---|
+| ![Search results](docs/screenshots/readme/search.png) | ![Chat in dark mode](docs/screenshots/readme/chat-dark.png) | ![Chat on a phone](docs/screenshots/readme/chat-mobile.png) |
+
+![Settings: notifications, privacy, appearance, language](docs/screenshots/readme/settings.png)
+
+## Requirements
 
 - [.NET SDK 10](https://dotnet.microsoft.com/download)
-- [Node.js](https://nodejs.org/) 22 oder neuer (getestet mit 24)
-- [PostgreSQL](https://www.postgresql.org/download/) (getestet mit 19)
-- Für die E2E-Tests einmalig: `npx playwright install chromium`
+- [Node.js](https://nodejs.org/) 22 or newer (tested with 24)
+- [PostgreSQL](https://www.postgresql.org/download/) (tested with 19)
+- For the E2E tests, once: `npx playwright install chromium`
 
-Entwickelt und getestet unter Windows 11.
+Developed and tested on Windows 11.
 
-## Schnellstart
+## Quick start
 
-1. **Datenbank anlegen.** `psql` liegt unter Windows oft nicht im `PATH`, dann mit vollem Pfad aufrufen.
+1. **Create the database.** On Windows `psql` is often not on the `PATH`; call it with its full path then.
 
    ```powershell
    psql -U postgres -c "CREATE DATABASE weeoo;"
    ```
 
-2. **Verbindung als Benutzergeheimnis setzen.** Es liegt außerhalb des Projekts und kommt nie ins Git. Das Passwort ist das von `postgres`.
+2. **Set the connection as a user secret.** It lives outside the project and never enters Git. The password is the one of `postgres`.
 
    ```powershell
-   dotnet user-secrets set "ConnectionStrings:Postgres" "Host=localhost;Port=5432;Database=weeoo;Username=postgres;Password=DEIN-PASSWORT" --project backend/Messenger.Api
+   dotnet user-secrets set "ConnectionStrings:Postgres" "Host=localhost;Port=5432;Database=weeoo;Username=postgres;Password=YOUR-PASSWORD" --project backend/Messenger.Api
    ```
 
-3. **Abhängigkeiten installieren und starten.**
+3. **Install dependencies and start.**
 
    ```powershell
    npm install
    npm run dev
    ```
 
-4. **Im Browser öffnen:** `npm run dev` nennt die Adressen. Standard sind http://localhost:5173 (Web) und http://localhost:5272 (API, Doku unter `/scalar`). Ist ein Port belegt, weicht es auf den nächsten freien aus.
+4. **Open it in the browser.** `npm run dev` prints the addresses. Defaults are http://localhost:5173 (web) and http://localhost:5272 (API, docs at `/scalar`). If a port is taken, it moves to the next free one.
 
-Beim ersten Start legt die API die Tabellen an und erzeugt die Testkonten.
+On first start the API creates the tables and the test accounts.
 
-Optional, für Mitteilungen im Browser: `npm run push:keys` erzeugt die Schlüssel und legt sie als Benutzergeheimnis ab (der private Schlüssel wird nie angezeigt). Danach die API neu starten.
+Optional, for notifications in the browser: `npm run push:keys` generates the keys and stores them as a user secret (the private key is never shown). Then restart the API.
 
-## Testkonten und Gruppenbildung ausprobieren
+## Try test accounts and group formation
 
-In der Entwicklung legt die API Testkonten an. Die Zugangsdaten stehen im Abschnitt `Seed` von `backend/Messenger.Api/appsettings.Development.json`, nicht in dieser Datei. Es gibt sie in keiner anderen Umgebung.
+In development the API creates test accounts. Their credentials are in the `Seed` section of `backend/Messenger.Api/appsettings.Development.json`, not in this file. They exist in no other environment.
 
-Luca, Nora und Ben warten fertig eingerichtet im Matching-Pool (Zeichnen, Musik, Fotografie, Kreative Projekte). Melde dich mit Mia, Tom oder Anna an, wähle im Onboarding drei dazu passende Interessen und schließe es ab. Nach etwa 20 Sekunden entsteht eine Gruppe mit vier Mitgliedern, und die Startseite wechselt ohne Neuladen zur Gruppe.
+Luca, Nora and Ben are already set up in the matching pool (drawing, music, photography, creative projects). Log in as Mia, Tom or Anna, pick three matching interests in the onboarding and finish it. After about 20 seconds a group with four members forms, and the home page switches to the group without a reload.
 
-## Konfiguration
+## Configuration
 
-Die wichtigsten Einstellungen. Alle weiteren (Matching, Gruppen, Medien, Rate Limits) stehen in der [Konfigurationsreferenz](docs/documents.md#konfiguration). Geheimnisse gehören in Benutzergeheimnisse oder Umgebungsvariablen, nie ins Repository.
+The most important settings. All others (matching, groups, media, rate limits) are in the [configuration reference](docs/documents.md#konfiguration) (German). Secrets belong in user secrets or environment variables, never in the repository.
 
-| Einstellung | Wirkung | Vorgabe |
+| Setting | Effect | Default |
 |---|---|---|
-| `ConnectionStrings__Postgres` | PostgreSQL-Verbindung, lokal als Benutzergeheimnis | – (Pflicht) |
-| `Jwt__SigningKey` | Schlüssel für Zugriffstokens, mindestens 32 Zeichen | nur lokal gesetzt, in Produktion Pflicht |
-| `Auth__AllowedOrigins__0` | Erlaubte Web-Adresse für CORS und CSRF-Prüfung | – |
-| `Auth__CookieSecure` | Refresh-Cookie nur über HTTPS | `true` (lokal `false`) |
-| `Push__PublicKey`, `Push__PrivateKey` | VAPID-Schlüssel, `npm run push:keys` | – (ohne sie ist Push aus) |
-| `TEST_POSTGRES` | Zugang für die Tests, ohne Datenbankname | – (für Tests Pflicht) |
+| `ConnectionStrings__Postgres` | PostgreSQL connection, locally a user secret | none (required) |
+| `Jwt__SigningKey` | Key for access tokens, at least 32 characters | set locally only, required in production |
+| `Auth__AllowedOrigins__0` | Allowed web address for CORS and CSRF checks | none |
+| `Auth__CookieSecure` | Refresh cookie only over HTTPS | `true` (locally `false`) |
+| `Push__PublicKey`, `Push__PrivateKey` | VAPID keys, `npm run push:keys` | none (push is off without them) |
+| `TEST_POSTGRES` | Access for the tests, without a database name | none (required for tests) |
 
-## Entwicklung
+## Development
 
-Aufbau des Repositories:
+Repository layout:
 
 ```text
-apps/web/              Vue-3-Web-App (Vite, Pinia, Vue Router, Tailwind)
-packages/              Gemeinsame Pakete: ui, api-client, signalr-client, models, validation
-backend/               ASP.NET Core (.NET 10), Clean Architecture:
-                       Domain → Application → Infrastructure → Api, dazu Tests
-docs/                  Dokumentation, Entscheidungen (ADR), Architektur
-docker/                Dockerfiles und nginx-Konfiguration (ungetestet)
+apps/web/              Vue 3 web app (Vite, Pinia, Vue Router, Tailwind)
+packages/              Shared packages: ui, api-client, signalr-client, models, validation, i18n
+backend/               ASP.NET Core (.NET 10), clean architecture:
+                       Domain → Application → Infrastructure → Api, plus tests
+docs/                  Documentation, decisions (ADR), architecture
+docker/                Dockerfiles and nginx configuration (untested)
 ```
 
-Befehle, jeweils im Repository-Stamm:
+Commands, each from the repository root:
 
 ```powershell
-npm test               # Frontend-Tests (Vitest)
-npm run typecheck      # TypeScript und vue-tsc
+npm test               # frontend tests (Vitest)
+npm run typecheck      # TypeScript and vue-tsc
 npm run lint           # ESLint
 npm run format         # Prettier
-npm run test:backend   # xUnit gegen PostgreSQL (braucht TEST_POSTGRES)
-npm run test:e2e       # Playwright, startet API und Web selbst (braucht TEST_POSTGRES)
+npm run test:backend   # xUnit against PostgreSQL (needs TEST_POSTGRES)
+npm run test:e2e       # Playwright, starts API and web itself (needs TEST_POSTGRES)
 ```
 
-Für die Tests legst du `TEST_POSTGRES` einmalig an (Server, Benutzer und Passwort, **ohne** Datenbankname) und öffnest danach ein neues Terminal. Die Tests legen darin eigene Datenbanken an und löschen sie wieder:
+For the tests, create `TEST_POSTGRES` once (server, user and password, **without** a database name) and open a new terminal afterwards. The tests create their own databases there and drop them again:
 
 ```powershell
-[Environment]::SetEnvironmentVariable("TEST_POSTGRES", "Host=localhost;Port=5432;Username=postgres;Password=DEIN-PASSWORT", "User")
+[Environment]::SetEnvironmentVariable("TEST_POSTGRES", "Host=localhost;Port=5432;Username=postgres;Password=YOUR-PASSWORD", "User")
 ```
 
-Eine neue Migration:
+A new migration:
 
 ```powershell
 cd backend
@@ -107,30 +121,34 @@ dotnet tool restore
 dotnet ef migrations add <Name> --project Messenger.Infrastructure --startup-project Messenger.Api --output-dir Persistence/Migrations
 ```
 
-## Dokumentation
+All UI texts live in `apps/web/src/i18n/messages/` in German and English side by side; see [ADR-009](docs/decisions/ADR-009-sprachumschaltung.md).
 
-- [Gesamtdokumentation](docs/documents.md): Architektur, Konfiguration, API-Referenz, Betrieb, Fehlerbehebung
-- [Chat und Nachrichten](docs/architecture/messaging.md), [Matching-Engine](docs/matching/matching-engine.md), [Gruppenrechte](docs/architecture/group-permissions.md)
-- [UML-Diagramme](docs/architecture/uml-diagramme.md)
-- [Architekturentscheidungen](docs/decisions/) (ADR-001 bis ADR-009)
-- [Abnahme Phase 6](docs/abnahme-phase-6.md) mit Bildern und offenen Punkten
+## Documentation
 
-## Beitrag leisten
+Most documents are written in German.
 
-Eine Änderung ist fertig, wenn Tests und Lint grün sind, die Doku nachgeführt ist und eine Architekturentscheidung als ADR in `docs/decisions/` steht. Die Konventionen stehen in der [Gesamtdokumentation](docs/documents.md#konventionen).
+- [Full documentation](docs/documents.md): architecture, configuration, API reference, operations, troubleshooting
+- [Chat and messages](docs/architecture/messaging.md), [matching engine](docs/matching/matching-engine.md), [group permissions](docs/architecture/group-permissions.md)
+- [UML diagrams](docs/architecture/uml-diagramme.md)
+- [Architecture decisions](docs/decisions/) (ADR-001 to ADR-009)
+- [Phase 6 acceptance](docs/abnahme-phase-6.md) with images and open points
 
-## Hilfe und Support
+## Contributing
 
-Das Repository ist noch nicht veröffentlicht, es gibt deshalb keinen Issue Tracker und keinen festen Support-Weg. Häufige Probleme und ihre Lösungen stehen unter [Fehlerbehebung](docs/documents.md#fehlerbehebung). Eine Kontaktadresse für Sicherheitsmeldungen fehlt noch.
+A change is done when tests and lint are green, the documentation is up to date, and an architecture decision is recorded as an ADR in `docs/decisions/`. The conventions are in the [full documentation](docs/documents.md#konventionen).
 
-## Lizenz
+## Help and support
 
-Noch nicht festgelegt. Bis eine `LICENSE`-Datei im Repository liegt, gilt: alle Rechte vorbehalten.
+The repository has just been published; there is no fixed support channel yet. Common problems and their solutions are under [troubleshooting](docs/documents.md#fehlerbehebung). A contact address for security reports is still missing.
 
-## Grenzen
+## License
 
-- **Nur Web.** Desktop (Tauri), Mobile (Capacitor) und die Synchronisierung über mehrere Geräte sind noch nicht gebaut.
-- **Nicht Ende-zu-Ende-verschlüsselt.** Der Server sieht Nachrichten im Klartext. Verschlüsselung ist ein langfristiges Ziel.
-- **Nicht betriebsbereit.** Es fehlen HTTPS, Datensicherung, Virenscan für Anhänge und ein Moderationsteam für die ganze App. Die Docker-Dateien liegen bei, sind aber nie gestartet worden.
-- **Push** ist nur mit Chrome, Edge und Firefox gedacht. Safari ist ungeprüft.
-- **Sprachen:** Deutsch und English. Namen aus dem Katalog (Interessen, Ziele) und die Meldungen des Servers sind in beiden Sprachen vorhanden. Texte, die Mitglieder selbst schreiben, und eigene Interessen-Vorschläge werden nie übersetzt. Weitere Sprachen sind vorbereitet, aber nicht gebaut.
+Not decided yet. Until a `LICENSE` file is in the repository: all rights reserved.
+
+## Limitations
+
+- **Web only.** Desktop (Tauri), mobile (Capacitor) and syncing across devices are not built yet.
+- **Not end-to-end encrypted.** The server sees messages in plain text. Encryption is a long-term goal.
+- **Not production-ready.** HTTPS, backups, virus scanning for attachments and an app-wide moderation team are missing. The Docker files are included but have never been started.
+- **Push** is meant for Chrome, Edge and Firefox. Safari is untested.
+- **Languages:** German and English. Catalog names (interests, goals) and server messages exist in both. Text members write themselves and custom interest suggestions are never translated. More languages are prepared but not built.

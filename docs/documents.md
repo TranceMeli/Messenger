@@ -477,7 +477,7 @@ Kurzfassung des Sicherheitskonzepts:
 
 ## Weiterführende Links
 
-- [README](../README.md): Kurzfassung und Befehle
+- [README](../README-de.md): Kurzfassung und Befehle
 - [Chat und Nachrichten](architecture/messaging.md): Nachrichten, Status, Echtzeit, Dateien, Reaktionen, Archiv
 - [Gruppenrechte](architecture/group-permissions.md)
 - [Blockieren und Melden](architecture/blocking-and-reporting.md)
