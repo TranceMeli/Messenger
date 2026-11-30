@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
+import { LOCALES, locale } from '@weeoo/i18n'
 import { WAlert, WButton, WCard, WToggle } from '@weeoo/ui'
+import { t } from '@/i18n'
+import { chooseLanguage } from '@/lib/language'
 import { toFormError } from '@/lib/errors'
 import { disablePush, enablePush, pushStatus, type PushStatus } from '@/lib/push'
 import { api } from '@/services/api'
@@ -62,7 +65,7 @@ async function sendTest() {
   pushBusy.value = true
   try {
     await api.push.test()
-    pushNotice.value = 'Die Testmitteilung ist unterwegs.'
+    pushNotice.value = t('settings.testSent')
   } catch (e) {
     pushError.value = toFormError(e).message
     await loadPush()
@@ -71,11 +74,11 @@ async function sendTest() {
   }
 }
 
-const modes: { value: ThemeMode; label: string }[] = [
-  { value: 'system', label: 'System' },
-  { value: 'light', label: 'Hell' },
-  { value: 'dark', label: 'Dunkel' },
-]
+const modes = computed<{ value: ThemeMode; label: string }[]>(() => [
+  { value: 'system', label: t('settings.theme.system') },
+  { value: 'light', label: t('settings.theme.light') },
+  { value: 'dark', label: t('settings.theme.dark') },
+])
 
 onMounted(async () => {
   if (!chat.listLoaded) void chat.loadList()
@@ -112,56 +115,51 @@ async function unmute(id: string) {
 
 <template>
   <div class="mx-auto max-w-2xl" data-testid="settings-view">
-    <h1 class="mb-1 text-3xl font-bold tracking-tight">Einstellungen</h1>
-    <p class="mb-6 text-fg-2">Benachrichtigungen, Datenschutz und Darstellung.</p>
+    <h1 class="mb-1 text-3xl font-bold tracking-tight">{{ t('settings.title') }}</h1>
+    <p class="mb-6 text-fg-2">{{ t('settings.intro') }}</p>
 
-    <p v-if="loading" class="text-fg-2" role="status">Einstellungen werden geladen …</p>
+    <p v-if="loading" class="text-fg-2" role="status">{{ t('settings.loading') }}</p>
     <WAlert v-else-if="loadError">{{ loadError }}</WAlert>
 
     <div v-else class="flex flex-col gap-6">
       <WAlert v-if="saveError" data-testid="settings-error">{{ saveError }}</WAlert>
 
       <WCard>
-        <h2 class="mb-1 text-lg font-semibold">Benachrichtigungen</h2>
+        <h2 class="mb-1 text-lg font-semibold">{{ t('settings.notifications') }}</h2>
         <div class="divide-y divide-divider">
           <div data-testid="push-row">
             <!-- Vier Zustände wie im Mockup: eingeschaltet, ausgeschaltet, im Browser blockiert, hier nicht verfügbar. -->
             <WToggle
               v-if="push && (push.state === 'on' || push.state === 'off')"
               :model-value="push.state === 'on'"
-              label="Push-Benachrichtigungen"
-              :description="
-                push.state === 'on'
-                  ? 'Eingeschaltet. Du bekommst Mitteilungen zu neuen Nachrichten, wenn WeeOo nicht offen ist. Sie nennen den Chat, aber nie den Text. Stumme Chats melden sich nicht.'
-                  : 'Ausgeschaltet. Du bekommst keine Mitteilungen auf diesem Gerät.'
-              "
+              :label="t('settings.push')"
+              :description="push.state === 'on' ? t('settings.pushOn') : t('settings.pushOff')"
               :class="pushBusy ? 'pointer-events-none opacity-60' : ''"
               @update:model-value="togglePush($event)"
             />
             <div v-else-if="push" class="py-2">
-              <p class="text-sm font-medium text-fg">Push-Benachrichtigungen</p>
+              <p class="text-sm font-medium text-fg">{{ t('settings.push') }}</p>
               <p
                 v-if="push.state === 'blocked'"
                 class="text-xs text-fg-2"
                 data-testid="push-blocked"
               >
-                Im Browser blockiert. Erlaube Mitteilungen für WeeOo in den Website-Einstellungen
-                deines Browsers und lade die Seite neu. Wir können das nicht für dich ändern.
+                {{ t('settings.pushBlocked') }}
               </p>
               <p
                 v-else-if="push.reason === 'server'"
                 class="text-xs text-fg-2"
                 data-testid="push-unavailable"
               >
-                Hier nicht verfügbar. Dieser Server ist für Mitteilungen nicht eingerichtet.
+                {{ t('settings.pushServer') }}
               </p>
               <p v-else class="text-xs text-fg-2" data-testid="push-unavailable">
-                Hier nicht verfügbar. Dieser Browser unterstützt keine Push-Mitteilungen.
+                {{ t('settings.pushBrowser') }}
               </p>
             </div>
             <div v-else class="py-2">
-              <p class="text-sm font-medium text-fg">Push-Benachrichtigungen</p>
-              <p class="text-xs text-fg-2" role="status">Wird geprüft …</p>
+              <p class="text-sm font-medium text-fg">{{ t('settings.push') }}</p>
+              <p class="text-xs text-fg-2" role="status">{{ t('settings.pushChecking') }}</p>
             </div>
             <div v-if="push?.state === 'on'" class="pb-3">
               <WButton
@@ -169,7 +167,7 @@ async function unmute(id: string) {
                 :loading="pushBusy"
                 data-testid="push-test"
                 @click="sendTest"
-                >Testmitteilung senden</WButton
+                >{{ t('settings.pushTest') }}</WButton
               >
             </div>
             <WAlert v-if="pushError" class="mb-3" data-testid="push-error">{{ pushError }}</WAlert>
@@ -184,10 +182,11 @@ async function unmute(id: string) {
           </div>
           <div class="py-2" data-testid="muted-chats">
             <p class="text-sm font-medium text-fg">
-              Stumme Chats <span class="text-fg-2">({{ mutedChats.length }})</span>
+              {{ t('settings.mutedChats') }}
+              <span class="text-fg-2">({{ mutedChats.length }})</span>
             </p>
             <p v-if="mutedChats.length === 0" class="text-xs text-fg-2">
-              Du hast keinen Chat stummgeschaltet.
+              {{ t('settings.noMuted') }}
             </p>
             <WAlert v-if="muteError" class="mt-2">{{ muteError }}</WAlert>
             <ul v-if="mutedChats.length > 0" class="mt-1">
@@ -197,8 +196,11 @@ async function unmute(id: string) {
                 class="flex min-h-11 items-center justify-between gap-3"
               >
                 <span class="truncate text-sm">{{ c.title }}</span>
-                <WButton variant="secondary" :data-testid="`unmute-${c.id}`" @click="unmute(c.id)"
-                  >Laut schalten</WButton
+                <WButton
+                  variant="secondary"
+                  :data-testid="`unmute-${c.id}`"
+                  @click="unmute(c.id)"
+                  >{{ t('settings.unmute') }}</WButton
                 >
               </li>
             </ul>
@@ -207,13 +209,13 @@ async function unmute(id: string) {
       </WCard>
 
       <WCard>
-        <h2 class="mb-1 text-lg font-semibold">Datenschutz</h2>
+        <h2 class="mb-1 text-lg font-semibold">{{ t('settings.privacy') }}</h2>
         <div class="divide-y divide-divider">
           <div data-testid="setting-read-receipts">
             <WToggle
               :model-value="settings.settings.sendReadReceipts"
-              label="Lesebestätigungen senden"
-              description="Andere sehen, dass du gelesen hast. Ohne sie siehst du auch nicht, wer deine Nachrichten gelesen hat."
+              :label="t('settings.receipts')"
+              :description="t('settings.receiptsDesc')"
               @update:model-value="change('sendReadReceipts', $event)"
             />
             <p
@@ -221,16 +223,14 @@ async function unmute(id: string) {
               class="pb-3 text-xs text-fg-2"
               data-testid="read-receipts-note"
             >
-              Du siehst bei deinen Nachrichten nur „Zugestellt“, nie „Gelesen“, und „Gelesen von n“
-              in Gruppen entfällt. Deine Ungelesen-Zähler bleiben unverändert. Bereits gesendete
-              Bestätigungen bleiben bestehen.
+              {{ t('settings.receiptsOff') }}
             </p>
           </div>
           <div data-testid="setting-typing">
             <WToggle
               :model-value="settings.settings.sendTyping"
-              label="Tippanzeige senden"
-              description="Andere sehen „schreibt …“. Ohne sie siehst du es auch bei anderen nicht."
+              :label="t('settings.typing')"
+              :description="t('settings.typingDesc')"
               @update:model-value="change('sendTyping', $event)"
             />
           </div>
@@ -238,22 +238,22 @@ async function unmute(id: string) {
             to="/profile"
             class="flex min-h-11 items-center justify-between gap-3 py-2 hover:bg-surface-2"
           >
-            <span class="text-sm font-medium text-fg">Zuletzt online</span>
-            <span class="text-sm text-fg-2">Im Profil</span>
+            <span class="text-sm font-medium text-fg">{{ t('settings.lastSeen') }}</span>
+            <span class="text-sm text-fg-2">{{ t('settings.inProfile') }}</span>
           </RouterLink>
           <RouterLink
             to="/devices"
             class="flex min-h-11 items-center justify-between gap-3 py-2 hover:bg-surface-2"
           >
-            <span class="text-sm font-medium text-fg">Blockierte Personen</span>
-            <span class="text-sm text-fg-2">Unter „Geräte“</span>
+            <span class="text-sm font-medium text-fg">{{ t('settings.blocked') }}</span>
+            <span class="text-sm text-fg-2">{{ t('settings.underDevices') }}</span>
           </RouterLink>
         </div>
       </WCard>
 
       <WCard>
-        <h2 class="mb-2 text-lg font-semibold">Darstellung</h2>
-        <div class="flex flex-wrap gap-2" role="group" aria-label="Darstellung">
+        <h2 class="mb-2 text-lg font-semibold">{{ t('settings.appearance') }}</h2>
+        <div class="flex flex-wrap gap-2" role="group" :aria-label="t('settings.appearance')">
           <button
             v-for="m in modes"
             :key="m.value"
@@ -274,22 +274,45 @@ async function unmute(id: string) {
       </WCard>
 
       <WCard>
-        <h2 class="mb-1 text-lg font-semibold">Konto</h2>
+        <h2 class="mb-2 text-lg font-semibold">{{ t('settings.language') }}</h2>
+        <div class="flex flex-wrap gap-2" role="group" :aria-label="t('settings.language')">
+          <button
+            v-for="l in LOCALES"
+            :key="l.value"
+            type="button"
+            class="inline-flex min-h-11 items-center rounded-full px-5 text-sm"
+            :class="
+              locale === l.value
+                ? 'bg-fg font-semibold text-surface'
+                : 'bg-surface-2 font-medium text-fg hover:bg-surface-3'
+            "
+            :aria-pressed="locale === l.value"
+            :lang="l.value"
+            :data-testid="`language-${l.value}`"
+            @click="chooseLanguage(l.value)"
+          >
+            {{ l.label }}
+          </button>
+        </div>
+      </WCard>
+
+      <WCard>
+        <h2 class="mb-1 text-lg font-semibold">{{ t('settings.account') }}</h2>
         <div class="divide-y divide-divider">
           <RouterLink
             to="/devices"
             class="flex min-h-11 items-center py-2 text-sm font-medium hover:bg-surface-2"
-            >Geräte und Sicherheit</RouterLink
+            >{{ t('settings.devicesLink') }}</RouterLink
           >
           <RouterLink
             to="/matching"
             class="flex min-h-11 items-center py-2 text-sm font-medium hover:bg-surface-2"
-            >Matching</RouterLink
+            >{{ t('settings.matchingLink') }}</RouterLink
           >
           <RouterLink
             to="/profile"
             class="flex min-h-11 items-center py-2 text-sm font-medium hover:bg-surface-2"
-            >Profil</RouterLink
+            >{{ t('settings.profileLink') }}</RouterLink
           >
         </div>
       </WCard>

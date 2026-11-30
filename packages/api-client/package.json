@@ -13,6 +13,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@weeoo/i18n": "*",
     "@weeoo/models": "*",
     "axios": "^1.21.1"
   }

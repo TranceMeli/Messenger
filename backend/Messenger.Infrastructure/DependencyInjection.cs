@@ -1,5 +1,6 @@
 using Messenger.Application.Auth;
 using Messenger.Application.Catalog;
+using Messenger.Application.Common;
 using Messenger.Application.Groups;
 using Messenger.Application.Matching;
 using Messenger.Application.Search;
@@ -77,6 +78,8 @@ public static class DependencyInjection
         services.AddSingleton<PushQueue>();
         services.AddSingleton<IPushQueue>(sp => sp.GetRequiredService<PushQueue>());
         services.TryAddSingleton<IPushSender, WebPushSender>();
+        // Ohne Anfrage (Hintergrundjobs, Tests ohne Host) gilt Deutsch. Die API ersetzt das durch die Sprache der Anfrage.
+        services.TryAddScoped<IRequestLanguage, DefaultRequestLanguage>();
         services.AddHostedService<PushDeliveryService>();
         services.AddScoped<IPushService, PushService>();
         services.AddScoped<ICatalogService, CatalogService>();

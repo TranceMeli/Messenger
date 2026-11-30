@@ -1,6 +1,24 @@
 // Service Worker für Mitteilungen (Web Push, ADR-007). Er zeigt nur an, was der Server schickt: Chat oder Absender, nie den
 // Nachrichtentext. Der Satz dazu steht hier, damit er nie durch einen Push-Dienst läuft.
 
+// Der feste Satz unter dem Titel, je Sprache. Der Server nennt die Sprache aus dem Profil im Feld `lang`.
+const TEXTS = {
+  de: {
+    message: 'Tippe, um sie zu lesen.',
+    test: 'Du bekommst jetzt Mitteilungen zu neuen Nachrichten.',
+  },
+  en: {
+    message: 'Tap to read it.',
+    test: 'You will now get notifications about new messages.',
+  },
+}
+
+/** Ohne Angabe gilt die Sprache des Browsers, im Zweifel Deutsch wie überall in der App. */
+function languageOf(lang) {
+  const wanted = String(lang || self.navigator?.language || 'de').toLowerCase()
+  return wanted.startsWith('en') ? 'en' : 'de'
+}
+
 self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()))
 
@@ -21,10 +39,9 @@ self.addEventListener('push', (event) => {
       }
 
       const isTest = data.kind === 'test'
+      const text = TEXTS[languageOf(data.lang)]
       await self.registration.showNotification(data.title || 'WeeOo', {
-        body: isTest
-          ? 'Du bekommst jetzt Mitteilungen zu neuen Nachrichten.'
-          : 'Tippe, um sie zu lesen.',
+        body: isTest ? text.test : text.message,
         // Eine Mitteilung je Chat: Weitere Nachrichten ersetzen sie, statt sich zu stapeln.
         tag: data.conversationId || 'weeoo',
         renotify: true,

@@ -4,7 +4,11 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { toApiProblem } from '@weeoo/api-client'
 import type { GroupDetail, GroupMember } from '@weeoo/models'
 import { WAlert, WAvatar, WBadge, WButton, WCard, WDialog, WInput, WTextarea } from '@weeoo/ui'
+import { dateFormat } from '@weeoo/i18n'
 import ReportDialog from '@/components/ReportDialog.vue'
+import { t } from '@/i18n'
+import { catalogText } from '@/lib/catalog'
+import { roleName } from '@/lib/roles'
 import { toFormError } from '@/lib/errors'
 import { formatLastSeen } from '@/lib/time'
 import { topicStyle } from '@/lib/topics'
@@ -34,12 +38,6 @@ const topic = computed(() => topicStyle(group.value?.topic ?? 'General'))
 const canEdit = computed(() => group.value?.permissions.includes('EditGroupInfo') ?? false)
 const canViewReports = computed(() => group.value?.permissions.includes('ViewReports') ?? false)
 const canManageRoles = computed(() => group.value?.permissions.includes('ManageRoles') ?? false)
-
-const roleLabel: Record<string, string> = {
-  Admin: 'Admin',
-  Moderator: 'Moderator',
-  Member: 'Mitglied',
-}
 
 async function load() {
   try {
@@ -92,7 +90,7 @@ function onReported() {
   if (!target) return
   reportedIds.value = new Set([...reportedIds.value, target.userId])
   error.value = null
-  notice.value = `Danke. Deine Meldung zu ${target.displayName} ist bei den Moderatoren angekommen.`
+  notice.value = t('gd.reportedUser', { name: target.displayName })
 }
 
 async function confirmBlock() {
@@ -104,7 +102,7 @@ async function confirmBlock() {
   try {
     await api.blocks.block(target.userId)
     blockedIds.value = new Set([...blockedIds.value, target.userId])
-    notice.value = `${target.displayName} ist blockiert.`
+    notice.value = t('gd.blockedUser', { name: target.displayName })
   } catch (e) {
     error.value = toFormError(e).message
   }
@@ -126,7 +124,7 @@ async function save() {
     await api.groups.updateInfo(groupId, name.value, description.value.trim() || null)
     await load()
     editing.value = false
-    notice.value = 'Gruppeninfo gespeichert.'
+    notice.value = t('gd.saved')
   } catch (e) {
     const failure = toFormError(e)
     fieldErrors.value = Object.fromEntries(
@@ -147,8 +145,8 @@ async function changeRole(member: GroupMember, role: 'Member' | 'Moderator') {
     await load()
     notice.value =
       role === 'Moderator'
-        ? `${member.displayName} ist jetzt Moderator.`
-        : `${member.displayName} ist wieder Mitglied.`
+        ? t('gd.nowModerator', { name: member.displayName })
+        : t('gd.nowMember', { name: member.displayName })
   } catch (e) {
     error.value = toFormError(e).message
   } finally {
@@ -157,11 +155,9 @@ async function changeRole(member: GroupMember, role: 'Member' | 'Moderator') {
 }
 
 function since(iso: string) {
-  return new Date(iso.endsWith('Z') ? iso : `${iso}Z`).toLocaleDateString('de-DE', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  })
+  return dateFormat({ day: 'numeric', month: 'long', year: 'numeric' }).format(
+    new Date(iso.endsWith('Z') ? iso : `${iso}Z`),
+  )
 }
 </script>
 
@@ -171,13 +167,13 @@ function since(iso: string) {
       to="/groups"
       class="mb-4 inline-flex min-h-11 items-center text-sm font-semibold underline"
     >
-      ← Meine Gruppen
+      {{ t('gd.back') }}
     </RouterLink>
 
-    <p v-if="loading" class="text-fg-2" role="status">Gruppe wird geladen …</p>
+    <p v-if="loading" class="text-fg-2" role="status">{{ t('gd.loading') }}</p>
 
     <WAlert v-else-if="notFound" data-testid="not-found">
-      Diese Gruppe gibt es für dich nicht. Vielleicht hast du sie verlassen.
+      {{ t('gd.notFound') }}
     </WAlert>
 
     <template v-else-if="group">
@@ -191,11 +187,13 @@ function since(iso: string) {
         />
         <div class="min-w-0 flex-1">
           <h1 class="text-2xl leading-tight font-bold tracking-tight">{{ group.name }}</h1>
-          <p class="text-sm text-fg-2">{{ group.memberCount }} Mitglieder · {{ topic.label }}</p>
+          <p class="text-sm text-fg-2">
+            {{ t('card.members', { count: group.memberCount, topic: topic.label }) }}
+          </p>
         </div>
-        <WBadge v-if="group.seeksMembers" variant="info" data-testid="seeks-members"
-          >Sucht Mitglieder</WBadge
-        >
+        <WBadge v-if="group.seeksMembers" variant="info" data-testid="seeks-members">{{
+          t('gd.seeks')
+        }}</WBadge>
       </div>
 
       <WAlert v-if="error" class="mt-4">{{ error }}</WAlert>
@@ -203,37 +201,32 @@ function since(iso: string) {
 
       <WCard class="mt-5">
         <form v-if="editing" class="flex flex-col gap-4" novalidate @submit.prevent="save">
-          <WInput
-            v-model="name"
-            label="Name der Gruppe"
-            :maxlength="80"
-            :error="fieldErrors.name"
-          />
+          <WInput v-model="name" :label="t('gd.name')" :maxlength="80" :error="fieldErrors.name" />
           <WTextarea
             v-model="description"
-            label="Beschreibung"
+            :label="t('gd.description')"
             :maxlength="500"
             :rows="4"
             :error="fieldErrors.description"
           />
           <div class="flex gap-2">
-            <WButton type="submit" :loading="saving">Speichern</WButton>
-            <WButton variant="secondary" :disabled="saving" @click="editing = false"
-              >Abbrechen</WButton
-            >
+            <WButton type="submit" :loading="saving">{{ t('common.save') }}</WButton>
+            <WButton variant="secondary" :disabled="saving" @click="editing = false">{{
+              t('common.cancel')
+            }}</WButton>
           </div>
         </form>
 
         <template v-else>
           <p v-if="group.description" class="whitespace-pre-line">{{ group.description }}</p>
-          <p v-else class="text-fg-2">Noch keine Beschreibung.</p>
+          <p v-else class="text-fg-2">{{ t('gd.noDescription') }}</p>
           <ul
             v-if="group.interests.length > 0"
             class="mt-3 flex flex-wrap gap-2"
-            aria-label="Gemeinsame Interessen"
+            :aria-label="t('gd.interests')"
           >
             <li v-for="interest in group.interests" :key="interest">
-              <WBadge>{{ interest }}</WBadge>
+              <WBadge>{{ catalogText(interest) }}</WBadge>
             </li>
           </ul>
           <WButton
@@ -243,7 +236,7 @@ function since(iso: string) {
             data-testid="edit-info"
             @click="startEditing"
           >
-            Name und Beschreibung ändern
+            {{ t('gd.edit') }}
           </WButton>
         </template>
       </WCard>
@@ -254,10 +247,10 @@ function since(iso: string) {
         class="mt-4 inline-flex min-h-11 items-center rounded-md border border-line px-4 text-sm font-semibold hover:bg-surface-2"
         data-testid="reports-link"
       >
-        Meldungen ansehen
+        {{ t('gd.viewReports') }}
       </RouterLink>
 
-      <h2 class="mt-8 mb-3 text-lg font-semibold">Mitglieder</h2>
+      <h2 class="mt-8 mb-3 text-lg font-semibold">{{ t('gd.members') }}</h2>
       <ul class="flex flex-col gap-3" data-testid="members">
         <li v-for="member in group.members" :key="member.userId">
           <WCard :data-testid="`member-${member.userId}`">
@@ -266,12 +259,14 @@ function since(iso: string) {
               <div class="min-w-0 flex-1">
                 <p class="font-semibold">
                   {{ member.displayName
-                  }}<span v-if="member.isMe" class="font-normal text-fg-2"> (Du)</span>
+                  }}<span v-if="member.isMe" class="font-normal text-fg-2">{{ t('gd.you') }}</span>
                 </p>
-                <p class="text-sm text-fg-2">Seit {{ since(member.joinedAt) }} dabei</p>
+                <p class="text-sm text-fg-2">
+                  {{ t('gd.since', { date: since(member.joinedAt) }) }}
+                </p>
               </div>
               <WBadge :variant="member.role === 'Member' ? 'neutral' : 'primary'">{{
-                roleLabel[member.role]
+                roleName(member.role)
               }}</WBadge>
             </div>
             <p v-if="member.lastSeenDay" class="mt-1 text-sm text-fg-2" data-testid="last-seen">
@@ -288,43 +283,43 @@ function since(iso: string) {
                 v-if="!blockedIds.has(member.userId)"
                 variant="secondary"
                 :loading="messaging === member.userId"
-                :aria-label="`${member.displayName} eine Nachricht schreiben`"
+                :aria-label="t('gd.messageTo', { name: member.displayName })"
                 data-testid="write-message"
                 @click="writeTo(member)"
               >
-                Nachricht schreiben
+                {{ t('gd.message') }}
               </WButton>
               <p
                 v-if="blockedIds.has(member.userId)"
                 class="flex min-h-11 items-center text-sm text-fg-2"
                 data-testid="blocked-note"
               >
-                Blockiert
+                {{ t('gd.blocked') }}
               </p>
               <WButton
                 v-else
                 variant="ghost"
-                :aria-label="`${member.displayName} blockieren`"
+                :aria-label="t('gd.blockAria', { name: member.displayName })"
                 data-testid="block"
                 @click="blockTarget = member"
               >
-                Blockieren
+                {{ t('gd.block') }}
               </WButton>
               <p
                 v-if="reportedIds.has(member.userId)"
                 class="flex min-h-11 items-center text-sm text-fg-2"
                 data-testid="reported-note"
               >
-                Gemeldet
+                {{ t('gd.reported') }}
               </p>
               <WButton
                 v-else
                 variant="ghost"
-                :aria-label="`${member.displayName} melden`"
+                :aria-label="t('gd.reportAria', { name: member.displayName })"
                 data-testid="report"
                 @click="reportTarget = member"
               >
-                Melden
+                {{ t('gd.report') }}
               </WButton>
             </div>
 
@@ -334,21 +329,21 @@ function since(iso: string) {
                 v-if="member.role === 'Member'"
                 variant="secondary"
                 :loading="busyUser === member.userId"
-                :aria-label="`${member.displayName} zum Moderator ernennen`"
+                :aria-label="t('gd.makeModeratorAria', { name: member.displayName })"
                 data-testid="promote"
                 @click="changeRole(member, 'Moderator')"
               >
-                Zum Moderator ernennen
+                {{ t('gd.makeModerator') }}
               </WButton>
               <WButton
                 v-else
                 variant="secondary"
                 :loading="busyUser === member.userId"
-                :aria-label="`${member.displayName} die Moderator-Rolle entziehen`"
+                :aria-label="t('gd.removeModeratorAria', { name: member.displayName })"
                 data-testid="demote"
                 @click="changeRole(member, 'Member')"
               >
-                Moderator-Rolle entziehen
+                {{ t('gd.removeModerator') }}
               </WButton>
             </div>
           </WCard>
@@ -370,14 +365,14 @@ function since(iso: string) {
 
     <WDialog
       :open="blockTarget !== null"
-      :title="`${blockTarget?.displayName ?? ''} blockieren?`"
+      :title="t('gd.blockTitle', { name: blockTarget?.displayName ?? '' })"
       @close="blockTarget = null"
     >
       <ul class="list-disc space-y-1.5 pl-5">
-        <li>Ihr werdet künftig nie derselben Gruppe zugeordnet.</li>
-        <li>Gemeinsame Gruppen bleiben bestehen. Du kannst sie jederzeit verlassen.</li>
-        <li>Die Person erfährt nicht, dass du sie blockiert hast.</li>
-        <li>Du kannst die Blockade unter „Geräte“ wieder aufheben.</li>
+        <li>{{ t('gd.block1') }}</li>
+        <li>{{ t('gd.block2') }}</li>
+        <li>{{ t('gd.block3') }}</li>
+        <li>{{ t('gd.block4') }}</li>
       </ul>
       <template #actions>
         <WButton
@@ -386,11 +381,11 @@ function since(iso: string) {
           data-testid="block-cancel"
           @click="blockTarget = null"
         >
-          Abbrechen
+          {{ t('common.cancel') }}
         </WButton>
-        <WButton variant="danger" data-testid="block-confirm" @click="confirmBlock"
-          >Blockieren</WButton
-        >
+        <WButton variant="danger" data-testid="block-confirm" @click="confirmBlock">{{
+          t('gd.block')
+        }}</WButton>
       </template>
     </WDialog>
   </div>

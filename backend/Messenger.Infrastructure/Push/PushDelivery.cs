@@ -84,11 +84,17 @@ public sealed class PushDeliveryService(
             return;
         }
 
-        var title = await TitleAsync(db, conversation, job.SenderId, ct);
-        var payload = new PushPayload("message", title, conversation.Id);
+        var (groupName, senderName) = await TitleNamesAsync(db, conversation, job.SenderId, ct);
+        // Jede Person bekommt den festen Satz der Mitteilung in der Sprache aus ihrem Profil.
+        var subscribers = subscriptions.Select(s => s.UserId).Distinct().ToList();
+        var languages = await db.UserProfiles.AsNoTracking()
+            .Where(p => subscribers.Contains(p.UserId))
+            .ToDictionaryAsync(p => p.UserId, p => p.Language, ct);
         var gone = new List<Guid>();
         await Parallel.ForEachAsync(subscriptions, new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = ct }, async (s, token) =>
         {
+            var lang = languages.GetValueOrDefault(s.UserId) == "en" ? "en" : "de";
+            var payload = new PushPayload("message", Title(conversation, groupName, senderName, lang), conversation.Id, lang);
             if (await sender.SendAsync(new PushTarget(s.Endpoint, s.P256dh, s.Auth), payload, token) == PushOutcome.Gone)
             {
                 lock (gone)
@@ -139,16 +145,29 @@ public sealed class PushDeliveryService(
         return candidates.Where(u => !muted.Contains(u) && !blockers.Contains(u)).ToList();
     }
 
-    /// <summary>„Neue Nachricht in Gruppe“ oder „Neue Nachricht von Name“. Nie der Text der Nachricht.</summary>
-    private static async Task<string> TitleAsync(AppDbContext db, Conversation conversation, Guid senderId, CancellationToken ct)
+    /// <summary>Die Namen für den Titel: der Gruppenname oder der Name des Absenders. Nie der Text der Nachricht.</summary>
+    private static async Task<(string? Group, string? Sender)> TitleNamesAsync(
+        AppDbContext db, Conversation conversation, Guid senderId, CancellationToken ct)
     {
         if (conversation.Type == ConversationType.Group)
         {
             var group = await db.Groups.AsNoTracking().Where(g => g.Id == conversation.GroupId).Select(g => g.Name).FirstOrDefaultAsync(ct);
-            return $"Neue Nachricht in {group ?? "deiner Gruppe"}";
+            return (group, null);
         }
 
         var name = await db.UserProfiles.AsNoTracking().Where(p => p.UserId == senderId).Select(p => p.DisplayName).FirstOrDefaultAsync(ct);
-        return $"Neue Nachricht von {name ?? "einem Mitglied"}";
+        return (null, name);
+    }
+
+    /// <summary>„Neue Nachricht in Gruppe“ / „New message in Gruppe“ oder „… von Name“ / „… from Name“, je nach Sprache.</summary>
+    internal static string Title(Conversation conversation, string? group, string? sender, string lang)
+    {
+        var english = lang == "en";
+        if (conversation.Type == ConversationType.Group)
+        {
+            return english ? $"New message in {group ?? "your group"}" : $"Neue Nachricht in {group ?? "deiner Gruppe"}";
+        }
+
+        return english ? $"New message from {sender ?? "a member"}" : $"Neue Nachricht von {sender ?? "einem Mitglied"}";
     }
 }

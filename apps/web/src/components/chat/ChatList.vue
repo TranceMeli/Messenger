@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import type { ConversationSummary } from '@weeoo/models'
 import { WAlert, WButton, WToast } from '@weeoo/ui'
+import { t } from '@/i18n'
 import { drafts } from '@/lib/drafts'
 import { useChatStore } from '@/stores/chat'
 import ChatIcon from './ChatIcon.vue'
@@ -29,10 +30,10 @@ const unreadChats = computed(
 )
 
 const filters = computed(() => [
-  { id: 'all' as const, label: 'Alle', count: 0 },
-  { id: 'unread' as const, label: 'Ungelesen', count: unreadChats.value },
-  { id: 'groups' as const, label: 'Gruppen', count: 0 },
-  { id: 'direct' as const, label: 'Privat', count: 0 },
+  { id: 'all' as const, label: t('chatList.filterAll'), count: 0 },
+  { id: 'unread' as const, label: t('chatList.filterUnread'), count: unreadChats.value },
+  { id: 'groups' as const, label: t('chatList.filterGroups'), count: 0 },
+  { id: 'direct' as const, label: t('chatList.filterDirect'), count: 0 },
 ])
 
 function matches(c: ConversationSummary) {
@@ -50,11 +51,10 @@ const archivedCount = computed(() => chat.archived.length)
 const emptyText = computed(
   () =>
     ({
-      all: 'Du hast noch keine Unterhaltung. Sobald dich das Matching einer Gruppe zuordnet, erscheint sie hier.',
-      unread: 'Alles gelesen.',
-      groups: 'Du bist in keiner Gruppe.',
-      direct:
-        'Du hast noch keine privaten Unterhaltungen. Schreibe jemandem aus deiner Gruppe über die Mitgliederliste.',
+      all: t('chatList.emptyAll'),
+      unread: t('chatList.emptyUnread'),
+      groups: t('chatList.emptyGroups'),
+      direct: t('chatList.emptyDirect'),
     })[filter.value],
 )
 
@@ -74,33 +74,32 @@ function undo() {
 </script>
 
 <template>
-  <section class="flex min-h-0 flex-1 flex-col" aria-label="Chat-Liste">
+  <section class="flex min-h-0 flex-1 flex-col" :aria-label="t('chatList.label')">
     <!-- Archivansicht -->
     <template v-if="archiveOpen">
       <div class="flex items-center gap-1 px-2 pb-2">
         <button
           type="button"
           class="grid size-11 shrink-0 place-items-center rounded-md hover:bg-surface-2"
-          aria-label="Zurück zur Chat-Liste"
+          :aria-label="t('chatList.backToList')"
           data-testid="close-archive"
           @click="archiveOpen = false"
         >
           <ChatIcon name="back" :size="24" />
         </button>
-        <h2 class="text-lg font-bold">Archiviert</h2>
+        <h2 class="text-lg font-bold">{{ t('chatList.archived') }}</h2>
       </div>
       <p
         class="mx-4 mb-2 rounded-md bg-primary-soft px-3.5 py-3 text-[13px] text-primary-soft-fg"
         role="note"
         data-testid="archive-note"
       >
-        Archivierte Chats kommen zurück, sobald eine neue Nachricht eintrifft. Stummgeschaltete
-        bleiben im Archiv.
+        {{ t('chatList.archiveNote') }}
       </p>
       <p v-if="archivedCount === 0" class="px-4 py-6 text-fg-2" data-testid="empty-archive">
-        Das Archiv ist leer.
+        {{ t('chatList.archiveEmpty') }}
       </p>
-      <nav v-else class="min-h-0 flex-1 overflow-y-auto" aria-label="Archivierte Unterhaltungen">
+      <nav v-else class="min-h-0 flex-1 overflow-y-auto" :aria-label="t('chatList.archivedNav')">
         <ConversationRow
           v-for="c in chat.archived"
           :key="c.id"
@@ -115,7 +114,11 @@ function undo() {
     <template v-else>
       <ChatSearch ref="searchRef" :scope="searchScope" @active="searchActive = $event">
         <template #filters>
-          <div class="flex gap-2 overflow-x-auto px-4 pb-3" role="group" aria-label="Filter">
+          <div
+            class="flex gap-2 overflow-x-auto px-4 pb-3"
+            role="group"
+            :aria-label="t('chatList.filter')"
+          >
             <button
               v-for="f in filters"
               :key="f.id"
@@ -148,7 +151,7 @@ function undo() {
           v-if="!chat.listLoaded && !chat.listError"
           class="flex flex-col gap-2 px-4"
           role="status"
-          aria-label="Chats werden geladen"
+          :aria-label="t('chatList.loading')"
         >
           <li v-for="i in 5" :key="i" class="flex items-center gap-3 py-2">
             <div class="size-[52px] animate-pulse rounded-lg bg-surface-3" />
@@ -166,7 +169,7 @@ function undo() {
             variant="secondary"
             data-testid="reload-list"
             @click="chat.loadList()"
-            >Erneut versuchen</WButton
+            >{{ t('chatList.retry') }}</WButton
           >
         </div>
 
@@ -183,10 +186,10 @@ function undo() {
             {{ emptyText }}
           </p>
           <p v-else-if="visibleCount === 0" class="px-4 py-3 text-fg-2" data-testid="all-archived">
-            Alle deine Chats sind im Archiv.
+            {{ t('chatList.allArchived') }}
           </p>
 
-          <nav class="min-h-0 flex-1 overflow-y-auto" aria-label="Unterhaltungen">
+          <nav class="min-h-0 flex-1 overflow-y-auto" :aria-label="t('chatList.nav')">
             <section
               v-if="pinnedVisible.length > 0"
               aria-labelledby="pinned-title"
@@ -196,7 +199,7 @@ function undo() {
                 id="pinned-title"
                 class="px-5 pt-1 pb-1 text-xs font-bold tracking-wide text-fg-2 uppercase"
               >
-                Angeheftet
+                {{ t('chatList.pinned') }}
               </h2>
               <ConversationRow
                 v-for="c in pinnedVisible"
@@ -214,7 +217,7 @@ function undo() {
                 class="px-5 pt-2 pb-1 text-xs font-bold tracking-wide text-fg-2 uppercase"
                 :class="pinnedVisible.length === 0 ? 'sr-only' : ''"
               >
-                Alle Chats
+                {{ t('chatList.allChats') }}
               </h2>
               <ConversationRow
                 v-for="c in regularVisible"
@@ -237,7 +240,7 @@ function undo() {
               <span class="grid w-[52px] place-items-center text-fg-2"
                 ><ChatIcon name="archive" :size="26"
               /></span>
-              <span class="text-base font-semibold">Archiviert</span>
+              <span class="text-base font-semibold">{{ t('chatList.archived') }}</span>
               <span class="text-sm text-fg-2" data-testid="archive-count">{{ archivedCount }}</span>
               <ChatIcon name="back" :size="18" class="ml-auto rotate-180 text-fg-2" />
             </button>
@@ -255,7 +258,7 @@ function undo() {
       <WToast
         :key="notice.id"
         :message="notice.message"
-        :action-label="notice.undo ? 'Rückgängig' : undefined"
+        :action-label="notice.undo ? t('chatList.undo') : undefined"
         :duration="notice.undo ? 8000 : 4000"
         @action="undo"
         @dismiss="chat.dismissListNotice()"

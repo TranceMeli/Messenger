@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { t } from '@/i18n'
 import { WButton } from '@weeoo/ui'
 import { toFormError } from '@/lib/errors'
 import { downloadAttachment, loadAttachmentUrl } from '@/lib/mediaCache'
@@ -89,7 +90,7 @@ onBeforeUnmount(() => opener?.focus())
     class="fixed inset-0 z-50 flex flex-col bg-black text-white"
     role="dialog"
     aria-modal="true"
-    :aria-label="`Bild: ${fileName}`"
+    :aria-label="t('viewer.image', { name: fileName })"
     data-testid="image-viewer"
     @keydown="onKeydown"
   >
@@ -97,7 +98,7 @@ onBeforeUnmount(() => opener?.focus())
       <button
         type="button"
         class="grid size-11 shrink-0 place-items-center rounded-md hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white"
-        aria-label="Schließen"
+        :aria-label="t('common.close')"
         data-autofocus
         data-testid="viewer-close"
         @click="emit('close')"
@@ -111,7 +112,7 @@ onBeforeUnmount(() => opener?.focus())
       <button
         type="button"
         class="grid size-11 shrink-0 place-items-center rounded-md hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white"
-        aria-label="Herunterladen"
+        :aria-label="t('viewer.download')"
         data-testid="viewer-download"
         @click="download"
       >
@@ -131,9 +132,9 @@ onBeforeUnmount(() => opener?.focus())
       <div v-else-if="error" class="flex flex-col items-center gap-3 text-center" role="alert">
         <ChatIcon name="alert" :size="36" />
         <p>{{ error }}</p>
-        <WButton variant="secondary" @click="emit('close')">Schließen</WButton>
+        <WButton variant="secondary" @click="emit('close')">{{ t('common.close') }}</WButton>
       </div>
-      <p v-else class="text-sm opacity-75" role="status">Bild wird geladen …</p>
+      <p v-else class="text-sm opacity-75" role="status">{{ t('viewer.loading') }}</p>
     </div>
 
     <p v-if="caption" class="px-5 pt-1 pb-8 text-[15px]" data-testid="viewer-caption">

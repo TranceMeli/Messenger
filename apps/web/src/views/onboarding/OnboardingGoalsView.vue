@@ -3,6 +3,8 @@ import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { WAlert, WButton, WOption } from '@weeoo/ui'
 import OnboardingLayout from '@/components/OnboardingLayout.vue'
+import { t } from '@/i18n'
+import { catalogText } from '@/lib/catalog'
 import { toFormError } from '@/lib/errors'
 import { useMatchingStore } from '@/stores/matching'
 
@@ -56,26 +58,26 @@ function skip() {
     :step="2"
     optional
     back-to="/onboarding/interests"
-    title="Was möchtest du hier tun?"
-    subtitle="Wähle so viele Ziele, wie passen. Sie helfen uns, Menschen mit ähnlichen Absichten zu finden."
+    :title="t('onb.goalsTitle')"
+    :subtitle="t('onb.goalsSubtitle')"
   >
-    <p v-if="loading" class="text-fg-2" role="status">Ziele werden geladen …</p>
+    <p v-if="loading" class="text-fg-2" role="status">{{ t('onb.goalsLoading') }}</p>
     <WAlert v-if="error">{{ error }}</WAlert>
 
     <div v-if="!loading" class="flex flex-col gap-2.5">
       <WOption
         v-for="goal in matching.goalCatalog"
         :key="goal.id"
-        :title="goal.name"
-        :description="goal.description"
+        :title="catalogText(goal.name)"
+        :description="catalogText(goal.description)"
         :model-value="selected.has(goal.id)"
         @update:model-value="toggle(goal.id, $event)"
       />
     </div>
 
     <template #actions>
-      <WButton block :loading="saving" @click="next">Weiter</WButton>
-      <WButton variant="ghost" block :disabled="saving" @click="skip">Überspringen</WButton>
+      <WButton block :loading="saving" @click="next">{{ t('common.next') }}</WButton>
+      <WButton variant="ghost" block :disabled="saving" @click="skip">{{ t('onb.skip') }}</WButton>
     </template>
   </OnboardingLayout>
 </template>

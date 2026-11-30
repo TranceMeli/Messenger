@@ -3,6 +3,8 @@ import { onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { ConversationSummary, GroupDetail } from '@weeoo/models'
 import { WAvatar, WButton } from '@weeoo/ui'
+import { t } from '@/i18n'
+import { roleName } from '@/lib/roles'
 import { topicStyle } from '@/lib/topics'
 import { api } from '@/services/api'
 import { useChatStore } from '@/stores/chat'
@@ -12,11 +14,6 @@ const props = defineProps<{ conversation: ConversationSummary }>()
 const chat = useChatStore()
 
 const group = ref<GroupDetail | null>(null)
-const roleLabel: Record<string, string> = {
-  Admin: 'Admin',
-  Moderator: 'Moderator',
-  Member: 'Mitglied',
-}
 
 async function load() {
   group.value = null
@@ -40,7 +37,7 @@ watch(
 <template>
   <aside
     class="flex w-[300px] shrink-0 flex-col gap-4 overflow-y-auto border-l border-divider bg-surface p-5"
-    aria-label="Gruppeninfo"
+    :aria-label="t('info.label')"
     data-testid="info-panel"
   >
     <div class="flex flex-col items-center text-center">
@@ -53,12 +50,16 @@ watch(
       />
       <h2 class="mt-2 text-lg font-bold">{{ conversation.title }}</h2>
       <p v-if="group" class="text-sm text-fg-2">
-        {{ group.memberCount }} Mitglieder · {{ topicStyle(group.topic).label }}
+        {{
+          t('info.memberLine', { count: group.memberCount, topic: topicStyle(group.topic).label })
+        }}
       </p>
     </div>
 
-    <section v-if="group" aria-label="Mitglieder">
-      <h3 class="mb-1 text-xs font-bold tracking-wide text-fg-2 uppercase">Mitglieder</h3>
+    <section v-if="group" :aria-label="t('info.members')">
+      <h3 class="mb-1 text-xs font-bold tracking-wide text-fg-2 uppercase">
+        {{ t('info.members') }}
+      </h3>
       <ul>
         <li
           v-for="m in group.members.slice(0, 5)"
@@ -68,14 +69,14 @@ watch(
           <WAvatar :name="m.displayName" :size="36" />
           <span class="min-w-0 flex-1">
             <span class="block truncate font-semibold"
-              >{{ m.displayName }}{{ m.isMe ? ' (Du)' : '' }}</span
+              >{{ m.displayName }}{{ m.isMe ? t('info.you') : '' }}</span
             >
-            <span class="block text-xs text-fg-2">{{ roleLabel[m.role] }}</span>
+            <span class="block text-xs text-fg-2">{{ roleName(m.role) }}</span>
           </span>
         </li>
       </ul>
       <p v-if="group.members.length > 5" class="mt-1 text-sm text-fg-2">
-        + {{ group.members.length - 5 }} weitere
+        {{ t('info.more', { count: group.members.length - 5 }) }}
       </p>
     </section>
 
@@ -85,7 +86,7 @@ watch(
         :to="`/groups/${conversation.groupId}`"
         class="inline-flex min-h-11 items-center justify-center rounded-md border border-line px-4 text-sm font-semibold hover:bg-surface-2"
       >
-        Mitglieder &amp; Details
+        {{ t('info.details') }}
       </RouterLink>
       <WButton
         variant="secondary"
@@ -94,7 +95,7 @@ watch(
         @click="chat.setMuted(conversation.id, !conversation.isMuted)"
       >
         <ChatIcon name="bellOff" :size="18" />
-        {{ conversation.isMuted ? 'Stummschaltung aufheben' : 'Stummschalten' }}
+        {{ conversation.isMuted ? t('menu.unmute') : t('menu.mute') }}
       </WButton>
     </div>
   </aside>

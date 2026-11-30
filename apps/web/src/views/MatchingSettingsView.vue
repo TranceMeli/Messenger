@@ -6,6 +6,8 @@ import { WAlert, WButton, WCard, WOption } from '@weeoo/ui'
 import InterestPicker from '@/components/matching/InterestPicker.vue'
 import InterestSuggest from '@/components/matching/InterestSuggest.vue'
 import MatchingPreferencesForm from '@/components/matching/MatchingPreferencesForm.vue'
+import { t } from '@/i18n'
+import { catalogText } from '@/lib/catalog'
 import { toFormError } from '@/lib/errors'
 import { useMatchingStore } from '@/stores/matching'
 
@@ -76,37 +78,36 @@ function toggleGoal(id: number, on: boolean) {
 
 <template>
   <div class="mx-auto max-w-2xl">
-    <h1 class="mb-1 text-3xl font-bold tracking-tight">Matching</h1>
+    <h1 class="mb-1 text-3xl font-bold tracking-tight">{{ t('mset.title') }}</h1>
     <p class="mb-6 text-fg-2">
-      Damit finden wir Gruppen für dich. Änderungen gelten für neue Zuordnungen, deine Gruppen
-      bleiben, wie sie sind.
+      {{ t('mset.intro') }}
     </p>
 
-    <p v-if="loading" class="text-fg-2" role="status">Wird geladen …</p>
+    <p v-if="loading" class="text-fg-2" role="status">{{ t('common.loading') }}</p>
     <WAlert v-else-if="loadError">{{ loadError }}</WAlert>
 
     <div v-else class="flex flex-col gap-6">
       <WCard>
         <section aria-labelledby="interests-title" class="flex flex-col gap-4">
           <div>
-            <h2 id="interests-title" class="text-lg font-semibold">Interessen</h2>
-            <p class="text-sm text-fg-2">Wähle mindestens {{ MIN_INTERESTS }}.</p>
+            <h2 id="interests-title" class="text-lg font-semibold">{{ t('mset.interests') }}</h2>
+            <p class="text-sm text-fg-2">{{ t('mset.pickMin', { min: MIN_INTERESTS }) }}</p>
           </div>
           <InterestPicker v-model="interests" :categories="matching.interestCatalog" />
           <InterestSuggest />
           <WAlert v-if="errors.interests">{{ errors.interests }}</WAlert>
-          <WAlert v-if="saved === 'interests'" variant="success" role="status"
-            >Interessen gespeichert.</WAlert
-          >
+          <WAlert v-if="saved === 'interests'" variant="success" role="status">{{
+            t('mset.interestsSaved')
+          }}</WAlert>
           <div class="flex flex-wrap items-center gap-3">
             <WButton
               :disabled="missing > 0"
               :loading="saving === 'interests'"
               @click="saveInterests"
-              >Interessen speichern</WButton
+              >{{ t('mset.saveInterests') }}</WButton
             >
             <p v-if="missing > 0" class="text-sm text-fg-2" role="status">
-              Noch {{ missing }} fehlen.
+              {{ t('mset.missing', { count: missing }) }}
             </p>
           </div>
         </section>
@@ -115,43 +116,45 @@ function toggleGoal(id: number, on: boolean) {
       <WCard>
         <section aria-labelledby="goals-title" class="flex flex-col gap-4">
           <div>
-            <h2 id="goals-title" class="text-lg font-semibold">Ziele</h2>
+            <h2 id="goals-title" class="text-lg font-semibold">{{ t('mset.goals') }}</h2>
             <p class="text-sm text-fg-2">
-              Wähle so viele, wie passen. Du kannst auch keins wählen.
+              {{ t('mset.goalsHint') }}
             </p>
           </div>
           <div class="flex flex-col gap-2.5">
             <WOption
               v-for="goal in matching.goalCatalog"
               :key="goal.id"
-              :title="goal.name"
-              :description="goal.description"
+              :title="catalogText(goal.name)"
+              :description="catalogText(goal.description)"
               :model-value="goals.has(goal.id)"
               @update:model-value="toggleGoal(goal.id, $event)"
             />
           </div>
           <WAlert v-if="errors.goals">{{ errors.goals }}</WAlert>
-          <WAlert v-if="saved === 'goals'" variant="success" role="status"
-            >Ziele gespeichert.</WAlert
-          >
+          <WAlert v-if="saved === 'goals'" variant="success" role="status">{{
+            t('mset.goalsSaved')
+          }}</WAlert>
           <div>
-            <WButton :loading="saving === 'goals'" @click="saveGoals">Ziele speichern</WButton>
+            <WButton :loading="saving === 'goals'" @click="saveGoals">{{
+              t('mset.saveGoals')
+            }}</WButton>
           </div>
         </section>
       </WCard>
 
       <WCard v-if="preferences">
         <section aria-labelledby="preferences-title" class="flex flex-col gap-4">
-          <h2 id="preferences-title" class="text-lg font-semibold">Vorlieben</h2>
+          <h2 id="preferences-title" class="text-lg font-semibold">{{ t('mset.preferences') }}</h2>
           <MatchingPreferencesForm v-model="preferences" advanced />
           <WAlert v-if="errors.preferences">{{ errors.preferences }}</WAlert>
-          <WAlert v-if="saved === 'preferences'" variant="success" role="status"
-            >Vorlieben gespeichert.</WAlert
-          >
+          <WAlert v-if="saved === 'preferences'" variant="success" role="status">{{
+            t('mset.preferencesSaved')
+          }}</WAlert>
           <div>
-            <WButton :loading="saving === 'preferences'" @click="savePreferences"
-              >Vorlieben speichern</WButton
-            >
+            <WButton :loading="saving === 'preferences'" @click="savePreferences">{{
+              t('mset.savePreferences')
+            }}</WButton>
           </div>
         </section>
       </WCard>

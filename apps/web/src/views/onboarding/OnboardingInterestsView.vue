@@ -6,6 +6,7 @@ import { WAlert, WButton } from '@weeoo/ui'
 import InterestPicker from '@/components/matching/InterestPicker.vue'
 import InterestSuggest from '@/components/matching/InterestSuggest.vue'
 import OnboardingLayout from '@/components/OnboardingLayout.vue'
+import { t } from '@/i18n'
 import { toFormError } from '@/lib/errors'
 import { useMatchingStore } from '@/stores/matching'
 
@@ -50,10 +51,10 @@ async function next() {
 <template>
   <OnboardingLayout
     :step="1"
-    title="Was begeistert dich?"
-    :subtitle="`Wähle mindestens ${MIN_INTERESTS} Interessen. Du kannst sie später jederzeit ändern.`"
+    :title="t('onb.interestsTitle')"
+    :subtitle="t('onb.interestsSubtitle', { min: MIN_INTERESTS })"
   >
-    <p v-if="loading" class="text-fg-2" role="status">Interessen werden geladen …</p>
+    <p v-if="loading" class="text-fg-2" role="status">{{ t('onb.interestsLoading') }}</p>
     <WAlert v-if="error">{{ error }}</WAlert>
 
     <div v-if="!loading" class="flex flex-col gap-6">
@@ -82,13 +83,14 @@ async function next() {
           <path v-if="canContinue" d="M8 12.5l3 3 5-6" />
           <path v-else d="M12 8v5M12 16.2v.01" />
         </svg>
-        <template v-if="canContinue">{{ count }} gewählt</template>
-        <template v-else
-          >{{ count }} von mindestens {{ MIN_INTERESTS }} gewählt. Noch
-          {{ missing }} fehlen.</template
-        >
+        <template v-if="canContinue">{{ t('onb.chosen', { count }) }}</template>
+        <template v-else>{{
+          t('onb.chosenMissing', { count, min: MIN_INTERESTS, missing })
+        }}</template>
       </p>
-      <WButton block :disabled="!canContinue" :loading="saving" @click="next">Weiter</WButton>
+      <WButton block :disabled="!canContinue" :loading="saving" @click="next">{{
+        t('common.next')
+      }}</WButton>
     </template>
   </OnboardingLayout>
 </template>

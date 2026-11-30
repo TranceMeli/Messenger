@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, ref } from 'vue'
+import { t } from '@/i18n'
 import { REACTION_EMOJIS, reactionName } from '@/lib/reactions'
 import ChatIcon from './ChatIcon.vue'
 
@@ -140,7 +141,7 @@ onBeforeUnmount(() => {
       :class="open ? '!opacity-100 bg-surface-2' : ''"
       aria-haspopup="menu"
       :aria-expanded="open"
-      :aria-label="`Menü für die Nachricht von ${senderName}`"
+      :aria-label="t('msgMenu.for', { name: senderName })"
       data-testid="message-menu"
       @click="toggle"
     >
@@ -150,13 +151,13 @@ onBeforeUnmount(() => {
         <circle cx="19" cy="12" r="1.8" />
       </svg>
     </button>
-    <span v-if="copied" class="sr-only" role="status">Kopiert</span>
+    <span v-if="copied" class="sr-only" role="status">{{ t('msgMenu.copied') }}</span>
 
     <div
       v-if="open"
       ref="menu"
       role="menu"
-      aria-label="Nachrichtenmenü"
+      :aria-label="t('msgMenu.label')"
       class="absolute top-full z-20 mt-1 w-60 rounded-lg border border-line bg-elevated p-1.5 shadow-lg"
       :class="own ? 'left-0' : 'right-0'"
     >
@@ -165,7 +166,7 @@ onBeforeUnmount(() => {
         v-if="canInteract"
         class="mb-1 flex justify-between gap-1 px-1 pt-1"
         role="group"
-        aria-label="Reagieren"
+        :aria-label="t('msgMenu.react')"
         data-testid="reaction-bar"
       >
         <button
@@ -194,7 +195,7 @@ onBeforeUnmount(() => {
         @click="reply"
       >
         <ChatIcon name="reply" :size="18" />
-        Antworten
+        {{ t('msgMenu.reply') }}
       </button>
       <button
         v-if="hasReactions"
@@ -205,7 +206,7 @@ onBeforeUnmount(() => {
         @click="showReactions"
       >
         <ChatIcon name="smile" :size="18" />
-        Wer hat reagiert?
+        {{ t('msgMenu.whoReacted') }}
       </button>
       <button
         type="button"
@@ -215,7 +216,7 @@ onBeforeUnmount(() => {
         @click="copy"
       >
         <ChatIcon name="copy" :size="18" />
-        Kopieren
+        {{ t('msgMenu.copy') }}
       </button>
       <button
         v-if="own && editMinutes > 0"
@@ -226,8 +227,10 @@ onBeforeUnmount(() => {
         @click="edit"
       >
         <ChatIcon name="edit" :size="18" />
-        Bearbeiten
-        <span class="ml-auto text-xs font-normal text-fg-2">noch {{ editMinutes }} Min.</span>
+        {{ t('msgMenu.edit') }}
+        <span class="ml-auto text-xs font-normal text-fg-2">{{
+          t('msgMenu.minutesLeft', { count: editMinutes })
+        }}</span>
       </button>
       <button
         v-if="!own"
@@ -238,7 +241,7 @@ onBeforeUnmount(() => {
         @click="report"
       >
         <ChatIcon name="alert" :size="18" />
-        Nachricht melden
+        {{ t('msgMenu.report') }}
       </button>
       <button
         v-if="canDelete"
@@ -249,8 +252,10 @@ onBeforeUnmount(() => {
         @click="remove"
       >
         <ChatIcon name="trash" :size="18" />
-        Für alle löschen
-        <span v-if="!own" class="ml-auto text-xs font-normal text-fg-2">Moderation</span>
+        {{ t('msgMenu.deleteForAll') }}
+        <span v-if="!own" class="ml-auto text-xs font-normal text-fg-2">{{
+          t('msgMenu.moderation')
+        }}</span>
       </button>
     </div>
   </div>

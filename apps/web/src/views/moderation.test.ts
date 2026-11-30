@@ -64,7 +64,10 @@ async function mountReports() {
   })
   await router.push('/groups/g1/reports')
   await router.isReady()
-  const wrapper = mount(GroupReportsView, { global: { plugins: [pinia, router] }, attachTo: document.body })
+  const wrapper = mount(GroupReportsView, {
+    global: { plugins: [pinia, router] },
+    attachTo: document.body,
+  })
   await flushPromises()
   return wrapper
 }
@@ -76,7 +79,10 @@ describe('GroupReportsView', () => {
   })
 
   it('lists open reports with reporter, reason and text, and decided ones separately', async () => {
-    mocks.reports.mockResolvedValue([report(), report({ id: 'r2', reportedName: 'Quirin', status: 'Closed' })])
+    mocks.reports.mockResolvedValue([
+      report(),
+      report({ id: 'r2', reportedName: 'Quirin', status: 'Closed' }),
+    ])
 
     const wrapper = await mountReports()
 
@@ -153,21 +159,26 @@ describe('GroupReportsView', () => {
     ['warn', 'Warn', 'Pia wurde verwarnt.'],
     ['remove', 'Remove', 'Pia wurde aus der Gruppe entfernt.'],
     ['dismiss', 'Dismiss', 'Die Meldung wurde abgewiesen.'],
-  ])('sends the %s decision with the note, confirms and reloads', async (testId, action, message) => {
-    mocks.reports.mockResolvedValueOnce([report()]).mockResolvedValue([report({ status: 'Closed' })])
-    mocks.decide.mockResolvedValue(undefined)
-    const wrapper = await mountReports()
+  ])(
+    'sends the %s decision with the note, confirms and reloads',
+    async (testId, action, message) => {
+      mocks.reports
+        .mockResolvedValueOnce([report()])
+        .mockResolvedValue([report({ status: 'Closed' })])
+      mocks.decide.mockResolvedValue(undefined)
+      const wrapper = await mountReports()
 
-    await wrapper.get(`[data-testid="${testId}"]`).trigger('click')
-    await wrapper.get('[role="dialog"] textarea').setValue('  Erster Fall  ')
-    await wrapper.get('[data-testid="decision-confirm"]').trigger('click')
-    await flushPromises()
+      await wrapper.get(`[data-testid="${testId}"]`).trigger('click')
+      await wrapper.get('[role="dialog"] textarea').setValue('  Erster Fall  ')
+      await wrapper.get('[data-testid="decision-confirm"]').trigger('click')
+      await flushPromises()
 
-    expect(mocks.decide).toHaveBeenCalledWith('g1', 'r1', action, 'Erster Fall')
-    expect(wrapper.text()).toContain(message)
-    expect(wrapper.find('[data-testid="open-reports"]').exists()).toBe(false)
-    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
-  })
+      expect(mocks.decide).toHaveBeenCalledWith('g1', 'r1', action, 'Erster Fall')
+      expect(wrapper.text()).toContain(message)
+      expect(wrapper.find('[data-testid="open-reports"]').exists()).toBe(false)
+      expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    },
+  )
 
   it('sends no note when the field is empty', async () => {
     mocks.reports.mockResolvedValue([report()])
@@ -190,7 +201,9 @@ describe('GroupReportsView', () => {
     await wrapper.get('[data-testid="decision-confirm"]').trigger('click')
     await flushPromises()
 
-    expect(wrapper.get('[role="dialog"]').text()).toContain('Diese Meldung ist bereits entschieden.')
+    expect(wrapper.get('[role="dialog"]').text()).toContain(
+      'Diese Meldung ist bereits entschieden.',
+    )
   })
 })
 
@@ -231,7 +244,9 @@ describe('ModerationNotices', () => {
     const wrapper = mount(ModerationNotices)
     await flushPromises()
 
-    expect(wrapper.get('[data-testid="notice-Removal"]').text()).toContain('nicht wieder zugeordnet')
+    expect(wrapper.get('[data-testid="notice-Removal"]').text()).toContain(
+      'nicht wieder zugeordnet',
+    )
   })
 
   it('acknowledges a notice and removes it', async () => {
@@ -308,7 +323,9 @@ describe('link to the reports from the group detail', () => {
   it('shows the link to people who may view reports', async () => {
     const wrapper = await mountDetail(['ViewGroup', 'ViewReports'])
 
-    expect(wrapper.get('[data-testid="reports-link"]').attributes('href')).toBe('/groups/g1/reports')
+    expect(wrapper.get('[data-testid="reports-link"]').attributes('href')).toBe(
+      '/groups/g1/reports',
+    )
   })
 
   it('hides it from plain members', async () => {

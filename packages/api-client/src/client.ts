@@ -1,5 +1,19 @@
 import axios, { AxiosError, type AxiosInstance, type InternalAxiosRequestConfig } from 'axios'
+import { createTranslator, locale } from '@weeoo/i18n'
 import type { ApiProblem, AuthResponse } from '@weeoo/models'
+
+const t = createTranslator({
+  de: {
+    offline: 'Keine Verbindung zum Server. Bitte prüfe deine Internetverbindung.',
+    failed: 'Die Anfrage ist fehlgeschlagen.',
+    unexpected: 'Es ist ein unerwarteter Fehler aufgetreten.',
+  },
+  en: {
+    offline: 'No connection to the server. Please check your internet connection.',
+    failed: 'The request failed.',
+    unexpected: 'An unexpected error occurred.',
+  },
+})
 
 /** Header, den die API für cookie-basierte Endpunkte als CSRF-Schutz verlangt (ADR-001). */
 export const CSRF_HEADER = 'X-WeeOo-Csrf'
@@ -82,6 +96,8 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
   http.interceptors.request.use((config) => {
     const token = options.getAccessToken()
     if (token) config.headers.set('Authorization', `Bearer ${token}`)
+    // Der Server wählt danach die Sprache seiner Meldungen.
+    config.headers.set('Accept-Language', locale.value)
     return config
   })
 
@@ -123,9 +139,9 @@ export function toApiProblem(error: unknown): ApiProblem {
       return { ...data, status: data.status ?? error.response?.status }
     }
     if (!error.response) {
-      return { title: 'Keine Verbindung zum Server. Bitte prüfe deine Internetverbindung.' }
+      return { title: t('offline') }
     }
-    return { status: error.response.status, title: 'Die Anfrage ist fehlgeschlagen.' }
+    return { status: error.response.status, title: t('failed') }
   }
-  return { title: 'Es ist ein unerwarteter Fehler aufgetreten.' }
+  return { title: t('unexpected') }
 }

@@ -7,7 +7,8 @@ using Microsoft.Extensions.Options;
 
 namespace Messenger.Infrastructure.Push;
 
-public sealed class PushService(AppDbContext db, IOptions<PushOptions> options, IPushSender sender, TimeProvider time) : IPushService
+public sealed class PushService(
+    AppDbContext db, IOptions<PushOptions> options, IPushSender sender, TimeProvider time, IRequestLanguage language) : IPushService
 {
     private PushOptions Options => options.Value;
 
@@ -98,7 +99,11 @@ public sealed class PushService(AppDbContext db, IOptions<PushOptions> options, 
 
         var outcome = await sender.SendAsync(
             new PushTarget(subscription.Endpoint, subscription.P256dh, subscription.Auth),
-            new PushPayload("test", "Mitteilungen sind eingeschaltet", null), ct);
+            new PushPayload(
+                "test",
+                language.Code == "en" ? "Notifications are on" : "Mitteilungen sind eingeschaltet",
+                null,
+                language.Code), ct);
         if (outcome == PushOutcome.Gone)
         {
             await db.PushSubscriptions.Where(s => s.Id == subscription.Id).ExecuteDeleteAsync(ct);

@@ -4,6 +4,8 @@ import { RouterLink, useRoute } from 'vue-router'
 import { toApiProblem } from '@weeoo/api-client'
 import type { ModerationDecision, ModerationReport } from '@weeoo/models'
 import { WAlert, WBadge, WButton, WCard, WDialog, WTextarea } from '@weeoo/ui'
+import { dateFormat } from '@weeoo/i18n'
+import { t } from '@/i18n'
 import { toFormError } from '@/lib/errors'
 import { reasonLabel } from '@/lib/reportReasons'
 import { api } from '@/services/api'
@@ -30,37 +32,36 @@ const sending = ref(false)
 const dialogError = ref<string | null>(null)
 
 // Was die Entscheidung für die gemeldete Person bedeutet, steht vor dem Bestätigen im Dialog.
-const copy: Record<
-  ModerationDecision,
-  {
-    title: (name: string) => string
-    effect: string
-    button: string
-    done: (name: string) => string
-  }
-> = {
+const copy = computed<
+  Record<
+    ModerationDecision,
+    {
+      title: (name: string) => string
+      effect: string
+      button: string
+      done: (name: string) => string
+    }
+  >
+>(() => ({
   Warn: {
-    title: (n) => `${n} verwarnen?`,
-    effect:
-      'Die Person bleibt in der Gruppe und sieht einen Hinweis auf die Verwarnung. Wer gemeldet hat und was geschrieben wurde, bleibt verborgen.',
-    button: 'Verwarnen',
-    done: (n) => `${n} wurde verwarnt.`,
+    title: (name) => t('gr.warnTitle', { name }),
+    effect: t('gr.warnEffect'),
+    button: t('gr.warnButton'),
+    done: (name) => t('gr.warnDone', { name }),
   },
   Remove: {
-    title: (n) => `${n} aus der Gruppe entfernen?`,
-    effect:
-      'Die Person verliert den Zugang zur Gruppe und wird ihr nie wieder automatisch zugeordnet. Sie sieht einen Hinweis auf die Entfernung. Weitere offene Meldungen gegen sie werden mit erledigt.',
-    button: 'Entfernen',
-    done: (n) => `${n} wurde aus der Gruppe entfernt.`,
+    title: (name) => t('gr.removeTitle', { name }),
+    effect: t('gr.removeEffect'),
+    button: t('gr.removeButton'),
+    done: (name) => t('gr.removeDone', { name }),
   },
   Dismiss: {
-    title: () => 'Meldung abweisen?',
-    effect:
-      'Es passiert nichts mit der gemeldeten Person, sie erfährt nicht von der Meldung. Die Entscheidung wird protokolliert.',
-    button: 'Abweisen',
-    done: () => 'Die Meldung wurde abgewiesen.',
+    title: () => t('gr.dismissTitle'),
+    effect: t('gr.dismissEffect'),
+    button: t('gr.dismissButton'),
+    done: () => t('gr.dismissDone'),
   },
-}
+}))
 
 function ask(report: ModerationReport, action: ModerationDecision) {
   pending.value = { report, action }
@@ -93,7 +94,7 @@ async function confirm() {
       note.value.trim() || null,
     )
     pending.value = null
-    notice.value = copy[current.action].done(current.report.reportedName)
+    notice.value = copy.value[current.action].done(current.report.reportedName)
     await load()
   } catch (e) {
     dialogError.value = toFormError(e).message
@@ -102,13 +103,16 @@ async function confirm() {
   }
 }
 
-const statusLabel = { Open: 'Offen', Reviewed: 'Geprüft', Closed: 'Entschieden' } as const
+const statusLabel = computed(() => ({
+  Open: t('gr.statusOpen'),
+  Reviewed: t('gr.statusReviewed'),
+  Closed: t('gr.statusClosed'),
+}))
 
 function when(iso: string) {
-  return new Date(iso.endsWith('Z') ? iso : `${iso}Z`).toLocaleString('de-DE', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  })
+  return dateFormat({ dateStyle: 'medium', timeStyle: 'short' }).format(
+    new Date(iso.endsWith('Z') ? iso : `${iso}Z`),
+  )
 }
 
 onMounted(load)
@@ -120,26 +124,23 @@ onMounted(load)
       :to="`/groups/${groupId}`"
       class="mb-4 inline-flex min-h-11 items-center text-sm font-semibold underline"
     >
-      ← Zur Gruppe
+      {{ t('gr.back') }}
     </RouterLink>
-    <h1 class="mb-1 text-3xl font-bold tracking-tight">Meldungen</h1>
+    <h1 class="mb-1 text-3xl font-bold tracking-tight">{{ t('gr.title') }}</h1>
     <p class="mb-6 text-fg-2">
-      Nur Moderatoren und Admins dieser Gruppe sehen das. Die gemeldete Person erfährt weder, wer
-      gemeldet hat, noch was geschrieben wurde.
+      {{ t('gr.intro') }}
     </p>
 
-    <p v-if="loading" class="text-fg-2" role="status">Meldungen werden geladen …</p>
-    <WAlert v-else-if="denied" data-testid="denied"
-      >Diese Seite ist für dich nicht verfügbar.</WAlert
-    >
+    <p v-if="loading" class="text-fg-2" role="status">{{ t('gr.loading') }}</p>
+    <WAlert v-else-if="denied" data-testid="denied">{{ t('gr.denied') }}</WAlert>
 
     <template v-else>
       <WAlert v-if="error" class="mb-4">{{ error }}</WAlert>
       <WAlert v-if="notice" variant="success" class="mb-4">{{ notice }}</WAlert>
 
-      <h2 class="mb-3 text-lg font-semibold">Offen ({{ open.length }})</h2>
+      <h2 class="mb-3 text-lg font-semibold">{{ t('gr.open', { count: open.length }) }}</h2>
       <p v-if="open.length === 0" class="mb-6 text-fg-2" data-testid="no-open">
-        Keine offenen Meldungen.
+        {{ t('gr.noOpen') }}
       </p>
       <ul v-else class="mb-8 flex flex-col gap-3" data-testid="open-reports">
         <li v-for="report in open" :key="report.id">
@@ -149,7 +150,7 @@ onMounted(load)
               <WBadge variant="warning">{{ reasonLabel(report.reason) }}</WBadge>
             </div>
             <p class="mt-1 text-sm text-fg-2">
-              Gemeldet von {{ report.reporterName }} · {{ when(report.createdAt) }}
+              {{ t('gr.reportedBy', { name: report.reporterName, when: when(report.createdAt) }) }}
             </p>
             <p v-if="report.details" class="mt-2 whitespace-pre-line text-[15px]">
               {{ report.details }}
@@ -160,7 +161,7 @@ onMounted(load)
               data-testid="reported-message"
             >
               <p class="text-xs font-bold text-fg">
-                Gemeldete Nachricht von {{ report.reportedName }}
+                {{ t('gr.reportedMessage', { name: report.reportedName }) }}
                 <span v-if="report.messageSentAt" class="font-normal text-fg-2"
                   >· {{ when(report.messageSentAt) }}</span
                 >
@@ -169,18 +170,14 @@ onMounted(load)
                 {{ report.messageText }}
               </p>
               <p class="mt-1 text-xs text-fg-2" data-testid="message-source">
-                {{
-                  report.messageSource === 'Direct'
-                    ? 'Aus einer privaten Unterhaltung. Die meldende Person hat nur diese Nachricht geteilt.'
-                    : 'Aus dem Gruppenchat. Text zum Zeitpunkt der Meldung.'
-                }}
+                {{ report.messageSource === 'Direct' ? t('gr.fromDirect') : t('gr.fromGroup') }}
               </p>
             </blockquote>
             <p v-if="!report.reportedRole" class="mt-2 text-sm text-fg-2">
-              Die Person ist nicht mehr in der Gruppe. Du kannst die Meldung abweisen.
+              {{ t('gr.notInGroup') }}
             </p>
             <p v-else-if="!report.canAct" class="mt-2 text-sm text-fg-2">
-              Gegen diese Person kannst du nichts unternehmen, du kannst die Meldung nur abweisen.
+              {{ t('gr.cannotAct') }}
             </p>
 
             <div class="mt-3 flex flex-wrap gap-2">
@@ -190,7 +187,7 @@ onMounted(load)
                 data-testid="warn"
                 @click="ask(report, 'Warn')"
               >
-                Verwarnen
+                {{ t('gr.warnButton') }}
               </WButton>
               <WButton
                 v-if="report.canAct"
@@ -198,18 +195,18 @@ onMounted(load)
                 data-testid="remove"
                 @click="ask(report, 'Remove')"
               >
-                Entfernen
+                {{ t('gr.removeButton') }}
               </WButton>
-              <WButton variant="ghost" data-testid="dismiss" @click="ask(report, 'Dismiss')"
-                >Abweisen</WButton
-              >
+              <WButton variant="ghost" data-testid="dismiss" @click="ask(report, 'Dismiss')">{{
+                t('gr.dismissButton')
+              }}</WButton>
             </div>
           </WCard>
         </li>
       </ul>
 
       <template v-if="decided.length > 0">
-        <h2 class="mb-3 text-lg font-semibold">Entschieden ({{ decided.length }})</h2>
+        <h2 class="mb-3 text-lg font-semibold">{{ t('gr.decided', { count: decided.length }) }}</h2>
         <ul class="flex flex-col gap-2" data-testid="decided-reports">
           <li
             v-for="report in decided"
@@ -232,12 +229,7 @@ onMounted(load)
       <template v-if="pending">
         <p class="mb-4">{{ copy[pending.action].effect }}</p>
         <WAlert v-if="dialogError" class="mb-4">{{ dialogError }}</WAlert>
-        <WTextarea
-          v-model="note"
-          label="Interne Notiz (freiwillig, nur für die Moderation)"
-          :maxlength="500"
-          :rows="2"
-        />
+        <WTextarea v-model="note" :label="t('gr.note')" :maxlength="500" :rows="2" />
       </template>
       <template #actions>
         <WButton
@@ -246,7 +238,7 @@ onMounted(load)
           data-testid="decision-cancel"
           @click="pending = null"
         >
-          Abbrechen
+          {{ t('common.cancel') }}
         </WButton>
         <WButton
           :variant="pending?.action === 'Remove' ? 'danger' : 'primary'"

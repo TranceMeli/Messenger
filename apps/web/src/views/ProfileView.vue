@@ -2,6 +2,8 @@
 import { onMounted, reactive, ref } from 'vue'
 import { BIO_MAX_LENGTH, profileSchema, validate } from '@weeoo/validation'
 import { WAlert, WButton, WCard, WInput, WTextarea, WToggle } from '@weeoo/ui'
+import { setLocale, isLocale } from '@weeoo/i18n'
+import { t } from '@/i18n'
 import { toFormError } from '@/lib/errors'
 import { api } from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
@@ -67,6 +69,8 @@ async function save() {
   try {
     const profile = await api.profile.updateMine({ ...form, bio: form.bio.trim() || null })
     auth.setDisplayName(profile.displayName)
+    // Die Sprache aus dem Profil gilt sofort für die ganze Oberfläche.
+    if (isLocale(profile.language)) setLocale(profile.language)
     saved.value = true
   } catch (error) {
     const result = toFormError(error)
@@ -85,37 +89,39 @@ async function save() {
 
 <template>
   <div class="mx-auto max-w-2xl">
-    <h1 class="mb-1 text-3xl font-bold tracking-tight">Dein Profil</h1>
+    <h1 class="mb-1 text-3xl font-bold tracking-tight">{{ t('profile.title') }}</h1>
     <p class="mb-6 text-fg-2">
-      Das siehst du und, je nach Einstellung, andere Mitglieder deiner Gruppen.
+      {{ t('profile.intro') }}
     </p>
 
-    <p v-if="loading" class="text-fg-2" role="status">Profil wird geladen …</p>
+    <p v-if="loading" class="text-fg-2" role="status">{{ t('profile.loading') }}</p>
     <WAlert v-else-if="loadError">{{ loadError }}</WAlert>
 
     <form v-else class="flex flex-col gap-6" novalidate @submit.prevent="save">
       <WCard>
         <div class="flex flex-col gap-4">
-          <h2 class="text-lg font-semibold">Grundlegende Angaben</h2>
-          <p class="text-sm text-fg-2">Angemeldet als {{ email }}</p>
+          <h2 class="text-lg font-semibold">{{ t('profile.basics') }}</h2>
+          <p class="text-sm text-fg-2">{{ t('profile.signedInAs', { email }) }}</p>
 
           <WInput
             v-model="form.displayName"
-            label="Anzeigename"
+            :label="t('common.displayName')"
             :error="errors.displayName"
             :maxlength="50"
           />
           <WTextarea
             v-model="form.bio"
-            label="Kurzbeschreibung"
-            :hint="`${form.bio.length} von ${BIO_MAX_LENGTH} Zeichen`"
+            :label="t('profile.bio')"
+            :hint="t('profile.bioHint', { count: form.bio.length, max: BIO_MAX_LENGTH })"
             :error="errors.bio"
             :maxlength="BIO_MAX_LENGTH + 20"
           />
 
           <div class="grid gap-4 sm:grid-cols-2">
             <div class="flex flex-col gap-1.5">
-              <label for="language" class="text-sm font-semibold">Sprache</label>
+              <label for="language" class="text-sm font-semibold">{{
+                t('profile.language')
+              }}</label>
               <select
                 id="language"
                 v-model="form.language"
@@ -127,7 +133,9 @@ async function save() {
               </select>
             </div>
             <div class="flex flex-col gap-1.5">
-              <label for="timezone" class="text-sm font-semibold">Zeitzone</label>
+              <label for="timezone" class="text-sm font-semibold">{{
+                t('profile.timeZone')
+              }}</label>
               <select
                 id="timezone"
                 v-model="form.timeZone"
@@ -142,22 +150,22 @@ async function save() {
       </WCard>
 
       <WCard>
-        <h2 class="mb-1 text-lg font-semibold">Was Gruppenmitglieder sehen</h2>
+        <h2 class="mb-1 text-lg font-semibold">{{ t('profile.visible') }}</h2>
         <p class="mb-2 text-sm text-fg-2">
-          Dein Anzeigename ist immer sichtbar. Alles andere entscheidest du.
+          {{ t('profile.visibleHint') }}
         </p>
         <div class="divide-y divide-divider">
-          <WToggle v-model="form.showBio" label="Kurzbeschreibung" />
-          <WToggle v-model="form.showLanguageAndTimeZone" label="Sprache und Zeitzone" />
-          <WToggle v-model="form.showLastSeen" label="Zuletzt online" />
+          <WToggle v-model="form.showBio" :label="t('profile.bio')" />
+          <WToggle v-model="form.showLanguageAndTimeZone" :label="t('profile.showLangTz')" />
+          <WToggle v-model="form.showLastSeen" :label="t('profile.showLastSeen')" />
         </div>
       </WCard>
 
       <WAlert v-if="formError">{{ formError }}</WAlert>
-      <WAlert v-if="saved" variant="success">Dein Profil wurde gespeichert.</WAlert>
+      <WAlert v-if="saved" variant="success">{{ t('profile.saved') }}</WAlert>
 
       <div>
-        <WButton type="submit" :loading="saving">Speichern</WButton>
+        <WButton type="submit" :loading="saving">{{ t('common.save') }}</WButton>
       </div>
     </form>
   </div>

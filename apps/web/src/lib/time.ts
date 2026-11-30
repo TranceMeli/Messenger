@@ -1,3 +1,5 @@
+import { t } from '@/i18n'
+
 /** Die API liefert UTC ohne Zeitzonen-Suffix. Ohne „Z“ würde der Browser die Zeit als Ortszeit lesen. */
 export function parseUtc(iso: string): Date {
   return new Date(/[zZ]|[+-]\d{2}:\d{2}$/.test(iso) ? iso : `${iso}Z`)
@@ -6,13 +8,13 @@ export function parseUtc(iso: string): Date {
 /** „gerade eben“, „vor 3 Min.“, „vor 2 Std.“, „vor 4 Tagen“. */
 export function formatAgo(iso: string, now: Date = new Date()): string {
   const seconds = Math.max(0, Math.floor((now.getTime() - parseUtc(iso).getTime()) / 1000))
-  if (seconds < 60) return 'gerade eben'
+  if (seconds < 60) return t('time.justNow')
   const minutes = Math.floor(seconds / 60)
-  if (minutes < 60) return `vor ${minutes} Min.`
+  if (minutes < 60) return t('time.minutesAgo', { count: minutes })
   const hours = Math.floor(minutes / 60)
-  if (hours < 24) return `vor ${hours} Std.`
+  if (hours < 24) return t('time.hoursAgo', { count: hours })
   const days = Math.floor(hours / 24)
-  return days === 1 ? 'vor 1 Tag' : `vor ${days} Tagen`
+  return t.plural('time.daysAgo', days)
 }
 
 /**
@@ -23,8 +25,8 @@ export function formatLastSeen(iso: string, now: Date = new Date()): string {
   const day = parseUtc(iso)
   const startOf = (d: Date) => Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())
   const days = Math.round((startOf(now) - startOf(day)) / 86_400_000)
-  if (days <= 0) return 'heute online'
-  if (days === 1) return 'zuletzt gestern online'
-  if (days < 7) return `zuletzt vor ${days} Tagen online`
-  return 'zuletzt vor über einer Woche online'
+  if (days <= 0) return t('time.onlineToday')
+  if (days === 1) return t('time.onlineYesterday')
+  if (days < 7) return t('time.onlineDaysAgo', { count: days })
+  return t('time.onlineLongAgo')
 }

@@ -36,3 +36,4 @@ apps/web/reports/
 
 # Hochgeladene Dateien aus der lokalen Entwicklung und aus E2E-Läufen
 backend/Messenger.Api/media/
+.build-tmp/

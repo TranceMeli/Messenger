@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
+import { t } from '@/i18n'
 import type { MessageReceipts } from '@weeoo/models'
 import { WAlert, WAvatar, WButton, WDialog } from '@weeoo/ui'
 import { toFormError } from '@/lib/errors'
@@ -35,18 +36,18 @@ watch(
 <template>
   <WDialog
     :open="seq !== null"
-    :title="`Gelesen von ${receipts?.readBy.length ?? '…'}`"
+    :title="t('receipts.title', { count: receipts?.readBy.length ?? '…' })"
     @close="emit('close')"
   >
-    <p v-if="loading" role="status">Wird geladen …</p>
+    <p v-if="loading" role="status">{{ t('common.loading') }}</p>
     <WAlert v-else-if="error">{{ error }}</WAlert>
     <template v-else-if="receipts">
-      <section v-if="receipts.readBy.length > 0" aria-label="Gelesen">
+      <section v-if="receipts.readBy.length > 0" :aria-label="t('receipts.read')">
         <h3
           class="mb-1 flex items-center gap-1.5 text-xs font-bold tracking-wide text-fg-2 uppercase"
         >
-          <ChatIcon name="checks" :size="16" class="text-info-fg" label="Gelesen" />
-          Gelesen
+          <ChatIcon name="checks" :size="16" class="text-info-fg" :label="t('receipts.read')" />
+          {{ t('receipts.read') }}
         </h3>
         <ul class="mb-3">
           <li
@@ -59,12 +60,12 @@ watch(
           </li>
         </ul>
       </section>
-      <section v-if="receipts.deliveredOnly.length > 0" aria-label="Zugestellt">
+      <section v-if="receipts.deliveredOnly.length > 0" :aria-label="t('receipts.deliveredOnly')">
         <h3
           class="mb-1 flex items-center gap-1.5 text-xs font-bold tracking-wide text-fg-2 uppercase"
         >
           <ChatIcon name="checks" :size="16" label="Zugestellt" />
-          Zugestellt, noch nicht gelesen
+          {{ t('receipts.deliveredOnly') }}
         </h3>
         <ul class="mb-3">
           <li
@@ -78,11 +79,13 @@ watch(
         </ul>
       </section>
       <p v-if="receipts.pendingCount > 0" class="text-sm">
-        Noch nicht zugestellt: {{ receipts.pendingCount }}
+        {{ t('receipts.pending', { count: receipts.pendingCount }) }}
       </p>
     </template>
     <template #actions>
-      <WButton variant="secondary" data-autofocus @click="emit('close')">Schließen</WButton>
+      <WButton variant="secondary" data-autofocus @click="emit('close')">{{
+        t('common.close')
+      }}</WButton>
     </template>
   </WDialog>
 </template>

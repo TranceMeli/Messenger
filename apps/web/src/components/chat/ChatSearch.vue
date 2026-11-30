@@ -4,6 +4,7 @@ import { RouterLink } from 'vue-router'
 import type { SearchResult, SearchScope } from '@weeoo/models'
 import { WAlert, WAvatar } from '@weeoo/ui'
 import { api } from '@/services/api'
+import { t } from '@/i18n'
 import { formatListTime } from '@/lib/chatFormat'
 import { toFormError } from '@/lib/errors'
 import { forgetSearch, recentSearches, rememberSearch } from '@/lib/recentSearches'
@@ -113,8 +114,8 @@ const total = computed(() =>
 )
 const summary = computed(() => {
   if (loading.value || !result.value) return ''
-  if (total.value === 0) return 'Keine Treffer.'
-  return total.value === 1 ? '1 Treffer.' : `${total.value} Treffer.`
+  if (total.value === 0) return t('search.none')
+  return total.value === 1 ? t('search.one') : t('search.many', { count: total.value })
 })
 
 function chatTopic(topic: string | null) {
@@ -146,8 +147,8 @@ onBeforeUnmount(() => {
           v-model="query"
           type="search"
           class="min-w-0 flex-1 bg-transparent py-2 text-base outline-none focus-visible:outline-none! placeholder:text-fg-2 [&::-webkit-search-cancel-button]:hidden"
-          placeholder="Suchen"
-          aria-label="Chats und Nachrichten durchsuchen"
+          :placeholder="t('search.placeholder')"
+          :aria-label="t('search.label')"
           autocomplete="off"
           maxlength="100"
           data-testid="search-input"
@@ -158,7 +159,7 @@ onBeforeUnmount(() => {
           v-if="query"
           type="button"
           class="grid size-8 shrink-0 place-items-center rounded-full text-fg-2 hover:bg-surface-3"
-          aria-label="Suche leeren"
+          :aria-label="t('search.clear')"
           data-testid="search-clear"
           @click="clear"
         >
@@ -177,7 +178,7 @@ onBeforeUnmount(() => {
           id="recent-title"
           class="px-5 pt-1 pb-1 text-xs font-bold tracking-wide text-fg-2 uppercase"
         >
-          Zuletzt gesucht
+          {{ t('search.recent') }}
         </h2>
         <ul>
           <li v-for="text in recentSearches" :key="text" class="flex items-center">
@@ -192,7 +193,7 @@ onBeforeUnmount(() => {
             <button
               type="button"
               class="mr-3 grid size-11 shrink-0 place-items-center rounded-md text-fg-2 hover:bg-surface-2"
-              :aria-label="`„${text}“ aus dem Verlauf entfernen`"
+              :aria-label="t('search.forget', { text })"
               @click="forgetSearch(text)"
             >
               <ChatIcon name="close" :size="16" />
@@ -206,11 +207,11 @@ onBeforeUnmount(() => {
         class="px-5 py-4 text-sm text-fg-2"
         data-testid="search-hint"
       >
-        Suche nach Namen von Gruppen und Personen und nach Text in deinen Nachrichten.
+        {{ t('search.hint') }}
       </p>
 
       <p v-else-if="!searchable" class="px-5 py-4 text-sm text-fg-2" data-testid="search-short">
-        Gib mindestens zwei Buchstaben oder Ziffern ein.
+        {{ t('search.short') }}
       </p>
 
       <WAlert v-else-if="error" class="mx-4" data-testid="search-error">{{ error }}</WAlert>
@@ -221,14 +222,13 @@ onBeforeUnmount(() => {
         role="status"
         data-testid="search-loading"
       >
-        Suche läuft …
+        {{ t('search.running') }}
       </p>
 
       <template v-else-if="result">
         <p class="sr-only" role="status" aria-live="polite">{{ summary }}</p>
         <p v-if="total === 0" class="px-5 py-4 text-fg-2" data-testid="search-empty">
-          Keine Treffer für „{{ result.query }}“. Gesucht wird in deinen Chats ab dem Tag deines
-          Beitritts.
+          {{ t('search.emptyFor', { query: result.query }) }}
         </p>
 
         <section
@@ -240,7 +240,7 @@ onBeforeUnmount(() => {
             id="hits-chats"
             class="px-5 pt-1 pb-1 text-xs font-bold tracking-wide text-fg-2 uppercase"
           >
-            Chats
+            {{ t('search.chats') }}
           </h2>
           <RouterLink
             v-for="c in result.chats"
@@ -260,8 +260,8 @@ onBeforeUnmount(() => {
             <span class="min-w-0 flex-1">
               <span class="block truncate font-semibold">{{ c.title }}</span>
               <span class="block text-sm text-fg-2">
-                {{ c.type === 'Group' ? 'Gruppe' : 'Privat'
-                }}<template v-if="c.isArchived"> · Archiviert</template>
+                {{ c.type === 'Group' ? t('search.group') : t('search.private')
+                }}<template v-if="c.isArchived">{{ t('search.archivedSuffix') }}</template>
               </span>
             </span>
           </RouterLink>
@@ -276,7 +276,7 @@ onBeforeUnmount(() => {
             id="hits-messages"
             class="px-5 pt-3 pb-1 text-xs font-bold tracking-wide text-fg-2 uppercase"
           >
-            Nachrichten
+            {{ t('search.messages') }}
           </h2>
           <RouterLink
             v-for="m in result.messages"
@@ -289,7 +289,9 @@ onBeforeUnmount(() => {
             <span class="flex items-baseline justify-between gap-2">
               <span class="truncate font-semibold">
                 {{ m.conversationTitle
-                }}<span v-if="m.isArchived" class="font-normal text-fg-2"> · Archiviert</span>
+                }}<span v-if="m.isArchived" class="font-normal text-fg-2">{{
+                  t('search.archivedSuffix')
+                }}</span>
               </span>
               <time class="shrink-0 text-xs text-fg-2">{{ formatListTime(m.createdAt) }}</time>
             </span>
@@ -315,8 +317,7 @@ onBeforeUnmount(() => {
         </section>
 
         <p v-if="result.hasMore" class="px-5 py-3 text-sm text-fg-2" data-testid="search-more">
-          Es gibt noch mehr Treffer. Mit einem genaueren Begriff findest du die richtige Nachricht
-          schneller.
+          {{ t('search.more') }}
         </p>
       </template>
     </div>

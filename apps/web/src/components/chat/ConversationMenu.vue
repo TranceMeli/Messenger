@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 import type { ConversationSummary } from '@weeoo/models'
+import { t } from '@/i18n'
 import { toFormError } from '@/lib/errors'
 import { useChatStore } from '@/stores/chat'
 import ChatIcon from './ChatIcon.vue'
@@ -95,26 +96,26 @@ const id = () => props.conversation.id
 const togglePin = () =>
   run(
     () => chat.setPinned(id(), !pinned.value),
-    pinned.value ? 'Anheftung gelöst' : 'Chat angeheftet',
+    pinned.value ? t('menu.unpinned') : t('menu.pinnedDone'),
   )
 
 const toggleMute = () =>
   run(
     () => chat.setMuted(id(), !props.conversation.isMuted),
-    props.conversation.isMuted ? 'Stummschaltung aufgehoben' : 'Chat stummgeschaltet',
+    props.conversation.isMuted ? t('menu.unmuted') : t('menu.mutedDone'),
   )
 
 const toggleArchive = () => {
   const wasArchived = archived.value
   return run(
     () => chat.setArchived(id(), !wasArchived),
-    wasArchived ? 'Chat aus dem Archiv geholt' : 'Chat archiviert',
+    wasArchived ? t('menu.unarchived') : t('menu.archivedDone'),
     // Rückgängig nur für das Archivieren: Zurückholen ist selbst die Gegenaktion.
     wasArchived ? undefined : () => void chat.setArchived(id(), false).catch(() => undefined),
   )
 }
 
-const markRead = () => run(() => chat.markConversationRead(id()), 'Als gelesen markiert')
+const markRead = () => run(() => chat.markConversationRead(id()), t('menu.markedRead'))
 
 onBeforeUnmount(() => document.removeEventListener('pointerdown', onOutside, true))
 defineExpose({ openMenu })
@@ -135,7 +136,7 @@ defineExpose({ openMenu })
       ]"
       aria-haspopup="menu"
       :aria-expanded="open"
-      :aria-label="`Menü für ${conversation.title}`"
+      :aria-label="t('menu.for', { title: conversation.title })"
       data-testid="conversation-menu"
       @click.stop.prevent="toggle"
     >
@@ -146,7 +147,7 @@ defineExpose({ openMenu })
       v-if="open"
       ref="menu"
       role="menu"
-      :aria-label="`Aktionen für ${conversation.title}`"
+      :aria-label="t('menu.actionsFor', { title: conversation.title })"
       class="absolute right-0 top-full z-30 mt-1 w-64 rounded-lg border border-line bg-elevated p-1.5 shadow-lg"
     >
       <button
@@ -158,9 +159,11 @@ defineExpose({ openMenu })
         @click="pinsFull ? undefined : togglePin()"
       >
         <ChatIcon name="pin" :size="18" />
-        {{ pinned ? 'Anheftung lösen' : 'Anheften' }}
+        {{ pinned ? t('menu.unpin') : t('menu.pin') }}
         <span v-if="!pinned" class="ml-auto text-xs font-normal text-fg-2">{{
-          pinsFull ? `schon ${chat.MAX_PINNED}` : `bis zu ${chat.MAX_PINNED}`
+          pinsFull
+            ? t('menu.pinsFull', { max: chat.MAX_PINNED })
+            : t('menu.pinsLeft', { max: chat.MAX_PINNED })
         }}</span>
       </button>
       <button
@@ -171,7 +174,7 @@ defineExpose({ openMenu })
         @click="toggleMute"
       >
         <ChatIcon name="bellOff" :size="18" />
-        {{ conversation.isMuted ? 'Stummschaltung aufheben' : 'Stummschalten' }}
+        {{ conversation.isMuted ? t('menu.unmute') : t('menu.mute') }}
       </button>
       <button
         type="button"
@@ -181,7 +184,7 @@ defineExpose({ openMenu })
         @click="toggleArchive"
       >
         <ChatIcon name="archive" :size="18" />
-        {{ archived ? 'Aus dem Archiv holen' : 'Archivieren' }}
+        {{ archived ? t('menu.unarchive') : t('menu.archive') }}
       </button>
       <button
         v-if="hasUnread"
@@ -192,10 +195,10 @@ defineExpose({ openMenu })
         @click="markRead"
       >
         <ChatIcon name="check" :size="18" />
-        Als gelesen markieren
+        {{ t('menu.markRead') }}
       </button>
       <p v-if="pinsFull" class="px-3 pt-1 pb-1.5 text-xs text-fg-2" data-testid="pins-full">
-        Du hast schon {{ chat.MAX_PINNED }} Chats angeheftet. Löse zuerst einen.
+        {{ t('menu.pinsFullHint', { max: chat.MAX_PINNED }) }}
       </p>
     </div>
   </div>

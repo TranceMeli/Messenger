@@ -1,4 +1,5 @@
 import type { GroupTopic } from '@weeoo/models'
+import { t, type MessageKey } from '@/i18n'
 
 export interface TopicStyle {
   label: string
@@ -15,14 +16,62 @@ const navy = '#17243a'
 // deshalb einen Hauch dunkler als im Design System (Abschnitt 8), der Farbton bleibt.
 
 export const topics: Record<GroupTopic, TopicStyle> = {
-  General: { label: 'Allgemein', background: '#f4b72f', foreground: navy },
-  Technology: { label: 'Technologie', background: '#3777bd', foreground: '#ffffff' },
-  Creativity: { label: 'Kreativität', background: '#8c5dc7', foreground: '#ffffff' },
-  Gaming: { label: 'Gaming', background: '#e47b55', foreground: navy },
-  Learning: { label: 'Lernen', background: '#2d9b87', foreground: navy },
-  Leisure: { label: 'Freizeit', background: '#d47ba4', foreground: navy },
-  Projects: { label: 'Projekte', background: '#617b65', foreground: '#ffffff' },
-  Sport: { label: 'Sport', background: '#4d91c7', foreground: navy },
+  General: {
+    get label() {
+      return t('topic.General' as MessageKey)
+    },
+    background: '#f4b72f',
+    foreground: navy,
+  },
+  Technology: {
+    get label() {
+      return t('topic.Technology' as MessageKey)
+    },
+    background: '#3777bd',
+    foreground: '#ffffff',
+  },
+  Creativity: {
+    get label() {
+      return t('topic.Creativity' as MessageKey)
+    },
+    background: '#8c5dc7',
+    foreground: '#ffffff',
+  },
+  Gaming: {
+    get label() {
+      return t('topic.Gaming' as MessageKey)
+    },
+    background: '#e47b55',
+    foreground: navy,
+  },
+  Learning: {
+    get label() {
+      return t('topic.Learning' as MessageKey)
+    },
+    background: '#2d9b87',
+    foreground: navy,
+  },
+  Leisure: {
+    get label() {
+      return t('topic.Leisure' as MessageKey)
+    },
+    background: '#d47ba4',
+    foreground: navy,
+  },
+  Projects: {
+    get label() {
+      return t('topic.Projects' as MessageKey)
+    },
+    background: '#617b65',
+    foreground: '#ffffff',
+  },
+  Sport: {
+    get label() {
+      return t('topic.Sport' as MessageKey)
+    },
+    background: '#4d91c7',
+    foreground: navy,
+  },
 }
 
 export function topicStyle(topic: string): TopicStyle {

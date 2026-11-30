@@ -582,6 +582,18 @@ public sealed class AttachmentApiTests : IDisposable
     }
 
     [Fact]
+    public async Task The_quote_of_a_photo_follows_the_language_of_the_reader()
+    {
+        var t = await GroupAsync();
+        var photo = await UploadOkAsync(t.B, t.Chat, Samples.Png(), "strand.png");
+        t.C.Client.DefaultRequestHeaders.AcceptLanguage.ParseAdd("en");
+
+        var answer = await SendReplyAsync(t.C, t.Chat, "Nice!", photo.Id);
+
+        Assert.Equal("Photo", answer.ReplyTo!.Text);
+    }
+
+    [Fact]
     public async Task A_caption_wins_over_the_file_name_in_a_quote()
     {
         var t = await GroupAsync();

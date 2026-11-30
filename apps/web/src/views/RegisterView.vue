@@ -3,6 +3,8 @@ import { reactive, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { PASSWORD_MIN_LENGTH, registerSchema, validate } from '@weeoo/validation'
 import { WAlert, WButton, WCard, WInput } from '@weeoo/ui'
+import { locale, setLocale } from '@weeoo/i18n'
+import { t } from '@/i18n'
 import { toFormError } from '@/lib/errors'
 import { useAuthStore } from '@/stores/auth'
 
@@ -21,6 +23,8 @@ async function submit() {
 
   loading.value = true
   try {
+    // Die Sprache, in der man sich registriert, gilt ab jetzt als gewählt und kommt ins Profil.
+    setLocale(locale.value)
     await auth.register(form.displayName, form.email, form.password)
     await router.replace('/')
   } catch (error) {
@@ -40,9 +44,9 @@ async function submit() {
 
 <template>
   <div class="mx-auto max-w-md">
-    <h1 class="mb-1 text-3xl font-bold tracking-tight">Konto erstellen</h1>
+    <h1 class="mb-1 text-3xl font-bold tracking-tight">{{ t('auth.register.title') }}</h1>
     <p class="mb-6 text-fg-2">
-      Danach legst du deine Interessen fest. Wir finden passende Gruppen für dich.
+      {{ t('auth.register.intro') }}
     </p>
 
     <WCard>
@@ -51,7 +55,7 @@ async function submit() {
 
         <WInput
           v-model="form.displayName"
-          label="Anzeigename"
+          :label="t('common.displayName')"
           autocomplete="nickname"
           :error="errors.displayName"
           :maxlength="50"
@@ -59,7 +63,7 @@ async function submit() {
         />
         <WInput
           v-model="form.email"
-          label="E-Mail"
+          :label="t('common.email')"
           type="email"
           autocomplete="email"
           :error="errors.email"
@@ -67,21 +71,23 @@ async function submit() {
         />
         <WInput
           v-model="form.password"
-          label="Passwort"
+          :label="t('common.password')"
           type="password"
           autocomplete="new-password"
-          :hint="`Mindestens ${PASSWORD_MIN_LENGTH} Zeichen mit Groß- und Kleinbuchstaben und einer Ziffer.`"
+          :hint="t('auth.register.passwordHint', { min: PASSWORD_MIN_LENGTH })"
           :error="errors.password"
           required
         />
 
-        <WButton type="submit" block :loading="loading">Konto erstellen</WButton>
+        <WButton type="submit" block :loading="loading">{{ t('auth.register.submit') }}</WButton>
       </form>
     </WCard>
 
     <p class="mt-4 text-center text-sm text-fg-2">
-      Schon registriert?
-      <RouterLink to="/login" class="font-semibold text-fg underline">Anmelden</RouterLink>
+      {{ t('auth.register.haveAccount') }}
+      <RouterLink to="/login" class="font-semibold text-fg underline">{{
+        t('auth.register.loginLink')
+      }}</RouterLink>
     </p>
   </div>
 </template>

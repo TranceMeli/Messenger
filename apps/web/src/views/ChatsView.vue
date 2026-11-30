@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { t } from '@/i18n'
 import { useRoute, useRouter } from 'vue-router'
 import ChatIcon from '@/components/chat/ChatIcon.vue'
 import ChatInfoPanel from '@/components/chat/ChatInfoPanel.vue'
@@ -69,7 +70,7 @@ watch(
       data-testid="offline-banner"
     >
       <ChatIcon name="wifiOff" :size="18" />
-      Keine Verbindung. Wird erneut versucht …
+      {{ t('chats.offline') }}
     </div>
 
     <div class="flex min-h-0 flex-1">
@@ -78,7 +79,7 @@ watch(
         class="min-h-0 w-full flex-col bg-surface medium:w-[320px] medium:shrink-0 medium:border-r medium:border-divider expanded:w-[340px]"
         :class="conversationId ? 'hidden medium:flex' : 'flex'"
       >
-        <h1 class="px-5 pt-4 pb-3 text-2xl font-bold tracking-tight">Chats</h1>
+        <h1 class="px-5 pt-4 pb-3 text-2xl font-bold tracking-tight">{{ t('chats.title') }}</h1>
         <ChatList ref="listRef" />
       </aside>
 
@@ -98,9 +99,9 @@ watch(
           data-testid="no-chat-selected"
         >
           <ChatIcon name="chat" :size="40" />
-          <p class="text-lg font-semibold text-fg">Wähle eine Unterhaltung</p>
+          <p class="text-lg font-semibold text-fg">{{ t('chats.pick') }}</p>
           <p class="max-w-xs text-sm">
-            Links siehst du deine Chats. Wähle einen aus, um zu lesen und zu schreiben.
+            {{ t('chats.pickHint') }}
           </p>
         </div>
       </main>

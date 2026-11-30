@@ -3,6 +3,8 @@ import { onMounted, ref } from 'vue'
 import type { Device } from '@weeoo/models'
 import { WAlert, WBadge, WButton, WCard } from '@weeoo/ui'
 import BlockedPeople from '@/components/BlockedPeople.vue'
+import { dateFormat } from '@weeoo/i18n'
+import { t } from '@/i18n'
 import { toFormError } from '@/lib/errors'
 import { api } from '@/services/api'
 
@@ -11,13 +13,13 @@ const loading = ref(true)
 const error = ref<string | null>(null)
 const busy = ref(false)
 
-const dateFormat = new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium', timeStyle: 'short' })
-
 function lastSeen(device: Device): string {
-  if (device.isCurrent) return 'Jetzt aktiv'
+  if (device.isCurrent) return t('devices.now')
   // Die API liefert UTC ohne Zeitzonen-Suffix.
   const iso = device.lastSeenAt.endsWith('Z') ? device.lastSeenAt : `${device.lastSeenAt}Z`
-  return `Zuletzt aktiv: ${dateFormat.format(new Date(iso))}`
+  return t('devices.lastActive', {
+    date: dateFormat({ dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso)),
+  })
 }
 
 async function load() {
@@ -61,13 +63,13 @@ onMounted(load)
 
 <template>
   <div class="mx-auto max-w-2xl">
-    <h1 class="mb-1 text-3xl font-bold tracking-tight">Geräte</h1>
+    <h1 class="mb-1 text-3xl font-bold tracking-tight">{{ t('devices.title') }}</h1>
     <p class="mb-6 text-fg-2">
-      Hier siehst du, wo du angemeldet bist. Melde Geräte ab, die du nicht kennst. Darunter findest du deine blockierten Personen.
+      {{ t('devices.intro') }}
     </p>
 
     <WAlert v-if="error" class="mb-4">{{ error }}</WAlert>
-    <p v-if="loading" class="text-fg-2" role="status">Geräte werden geladen …</p>
+    <p v-if="loading" class="text-fg-2" role="status">{{ t('devices.loading') }}</p>
 
     <WCard v-else>
       <ul class="divide-y divide-divider">
@@ -79,7 +81,7 @@ onMounted(load)
           <div class="min-w-0 flex-1">
             <p class="flex items-center gap-2 font-semibold">
               {{ device.name }}
-              <WBadge v-if="device.isCurrent" variant="success">Dieses Gerät</WBadge>
+              <WBadge v-if="device.isCurrent" variant="success">{{ t('devices.current') }}</WBadge>
             </p>
             <p class="text-sm text-fg-2">{{ device.platform }} · {{ lastSeen(device) }}</p>
           </div>
@@ -89,16 +91,16 @@ onMounted(load)
             :disabled="busy"
             @click="revoke(device)"
           >
-            Abmelden
+            {{ t('devices.logout') }}
           </WButton>
         </li>
       </ul>
     </WCard>
 
     <div v-if="devices.length > 1" class="mt-4">
-      <WButton variant="danger" :loading="busy" @click="revokeOthers"
-        >Alle anderen Geräte abmelden</WButton
-      >
+      <WButton variant="danger" :loading="busy" @click="revokeOthers">{{
+        t('devices.logoutOthers')
+      }}</WButton>
     </div>
 
     <BlockedPeople />

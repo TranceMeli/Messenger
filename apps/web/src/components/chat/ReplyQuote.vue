@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { t } from '@/i18n'
 import type { ReplyPreview } from '@weeoo/models'
 
 /**
@@ -9,12 +10,14 @@ import type { ReplyPreview } from '@weeoo/models'
 const props = defineProps<{ reply: ReplyPreview; meId?: string }>()
 const emit = defineEmits<{ jump: [seq: number] }>()
 
-const name = computed(() => (props.reply.senderId === props.meId ? 'Du' : props.reply.senderName))
+const name = computed(() =>
+  props.reply.senderId === props.meId ? t('reply.you') : props.reply.senderName,
+)
 
 const note = computed(() => {
-  if (props.reply.unavailable) return 'Ursprüngliche Nachricht nicht verfügbar'
-  if (props.reply.isDeleted) return 'Nachricht gelöscht'
-  if (props.reply.senderBlockedByMe) return 'Nachricht einer blockierten Person'
+  if (props.reply.unavailable) return t('reply.unavailable')
+  if (props.reply.isDeleted) return t('reply.deleted')
+  if (props.reply.senderBlockedByMe) return t('reply.blocked')
   return null
 })
 
@@ -42,6 +45,6 @@ const canJump = computed(() => !props.reply.unavailable && !props.reply.isDelete
     <span v-else class="block truncate text-[13px] text-fg" data-testid="reply-quote-text">{{
       reply.text
     }}</span>
-    <span v-if="canJump" class="sr-only">, zur Nachricht springen</span>
+    <span v-if="canJump" class="sr-only">{{ t('reply.jump') }}</span>
   </component>
 </template>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { t } from '@/i18n'
 import type { MessageStatus } from '@weeoo/models'
 import ChatIcon from './ChatIcon.vue'
 
@@ -11,13 +12,13 @@ const props = defineProps<{
 const view = computed(() => {
   switch (props.status) {
     case 'Pending':
-      return { icon: 'clock', text: 'Wird gesendet', tone: 'text-fg-3' } as const
+      return { icon: 'clock', text: t('status.pending'), tone: 'text-fg-3' } as const
     case 'Sent':
-      return { icon: 'check', text: 'Gesendet', tone: 'text-fg-3' } as const
+      return { icon: 'check', text: t('status.sent'), tone: 'text-fg-3' } as const
     case 'Delivered':
-      return { icon: 'checks', text: 'Zugestellt', tone: 'text-fg-3' } as const
+      return { icon: 'checks', text: t('status.delivered'), tone: 'text-fg-3' } as const
     default:
-      return { icon: 'checks', text: 'Gelesen', tone: 'text-info-fg' } as const
+      return { icon: 'checks', text: t('status.read'), tone: 'text-info-fg' } as const
   }
 })
 </script>
@@ -31,7 +32,7 @@ const view = computed(() => {
   >
     <ChatIcon :name="view.icon" :size="16" />
     <span :class="status === 'Pending' ? '' : 'sr-only'">{{
-      status === 'Pending' ? 'Wird gesendet …' : view.text
+      status === 'Pending' ? t('status.pendingDots') : view.text
     }}</span>
   </span>
 </template>

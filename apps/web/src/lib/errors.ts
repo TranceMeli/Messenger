@@ -1,4 +1,5 @@
 import { toApiProblem } from '@weeoo/api-client'
+import { t } from '@/i18n'
 
 export interface FormError {
   /** Allgemeine Meldung für das ganze Formular. */
@@ -7,7 +8,7 @@ export interface FormError {
   fields: Record<string, string>
 }
 
-/** Übersetzt einen API-Fehler in verständliche deutsche Meldungen für Formulare. */
+/** Macht aus einem API-Fehler verständliche Meldungen für Formulare, in der gewählten Sprache. */
 export function toFormError(error: unknown): FormError {
   const problem = toApiProblem(error)
   const fields: Record<string, string> = {}
@@ -15,11 +16,9 @@ export function toFormError(error: unknown): FormError {
     if (messages[0]) fields[key] = messages[0]
   }
 
-  let message = problem.title ?? 'Es ist ein Fehler aufgetreten. Bitte versuche es erneut.'
-  if (problem.status === 429)
-    message = 'Zu viele Versuche. Bitte warte kurz und versuche es erneut.'
-  if (problem.status && problem.status >= 500)
-    message = 'Der Server hat ein Problem. Bitte versuche es später erneut.'
+  let message = problem.title ?? t('error.generic')
+  if (problem.status === 429) message = t('error.tooMany')
+  if (problem.status && problem.status >= 500) message = t('error.server')
 
   return { message, fields }
 }

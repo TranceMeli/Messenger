@@ -55,6 +55,9 @@ const handlers = (): ChatHandlers => ({
   onStatusChanged: vi.fn(),
   onTyping: vi.fn(),
   onConversationChanged: vi.fn(),
+  onMessageEdited: vi.fn(),
+  onMessageDeleted: vi.fn(),
+  onReactionsChanged: vi.fn(),
   onConnected: vi.fn(),
   onStateChanged: vi.fn(),
 })

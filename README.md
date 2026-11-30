@@ -12,7 +12,7 @@ WeeOo ist ein Community-Messenger, der Menschen anhand ihrer Interessen und Ziel
 - **Suche** in Chats, Namen und Dateinamen, mit Sprung zur Nachricht.
 - **Datenschutz:** Lesebestätigungen und Tippanzeige abschaltbar, „Zuletzt online“ nur nach Freigabe und nur auf den Tag genau.
 - **Push-Mitteilungen** im Browser (Web Push), ohne Nachrichtentext.
-- **Deutsche Oberfläche** in Hell und Dunkel, auch in Handybreite.
+- **Deutsch und English:** Die Sprache wählst du im Kopf jeder Seite oder in den Einstellungen. Sie gilt sofort, auch für Fehlermeldungen vom Server und Mitteilungen, und folgt dir auf andere Geräte. Dazu Hell und Dunkel, auch in Handybreite.
 
 ## Voraussetzungen
 
@@ -112,7 +112,7 @@ dotnet ef migrations add <Name> --project Messenger.Infrastructure --startup-pro
 - [Gesamtdokumentation](docs/documents.md): Architektur, Konfiguration, API-Referenz, Betrieb, Fehlerbehebung
 - [Chat und Nachrichten](docs/architecture/messaging.md), [Matching-Engine](docs/matching/matching-engine.md), [Gruppenrechte](docs/architecture/group-permissions.md)
 - [UML-Diagramme](docs/architecture/uml-diagramme.md)
-- [Architekturentscheidungen](docs/decisions/) (ADR-001 bis ADR-008)
+- [Architekturentscheidungen](docs/decisions/) (ADR-001 bis ADR-009)
 - [Abnahme Phase 6](docs/abnahme-phase-6.md) mit Bildern und offenen Punkten
 
 ## Beitrag leisten
@@ -133,3 +133,4 @@ Noch nicht festgelegt. Bis eine `LICENSE`-Datei im Repository liegt, gilt: alle 
 - **Nicht Ende-zu-Ende-verschlüsselt.** Der Server sieht Nachrichten im Klartext. Verschlüsselung ist ein langfristiges Ziel.
 - **Nicht betriebsbereit.** Es fehlen HTTPS, Datensicherung, Virenscan für Anhänge und ein Moderationsteam für die ganze App. Die Docker-Dateien liegen bei, sind aber nie gestartet worden.
 - **Push** ist nur mit Chrome, Edge und Firefox gedacht. Safari ist ungeprüft.
+- **Sprachen:** Deutsch und English. Namen aus dem Katalog (Interessen, Ziele) und die Meldungen des Servers sind in beiden Sprachen vorhanden. Texte, die Mitglieder selbst schreiben, und eigene Interessen-Vorschläge werden nie übersetzt. Weitere Sprachen sind vorbereitet, aber nicht gebaut.

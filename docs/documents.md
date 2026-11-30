@@ -30,7 +30,7 @@ Die Dokumentation orientiert sich am [Diátaxis-Modell](https://diataxis.fr/). B
 | Tutorials | Lernen durch ein geführtes Projekt | Noch nicht vorhanden. Als Einstieg dient der [Schnellstart](#schnellstart) |
 | How-to-Guides | Ein konkretes Ziel erreichen | Abschnitte [Betrieb](#betrieb), [Entwicklung](#entwicklung) und [Fehlerbehebung](#fehlerbehebung) in diesem Dokument |
 | Referenz | Präzise technische Informationen nachschlagen | [Chat und Nachrichten](architecture/messaging.md), [Gruppenrechte](architecture/group-permissions.md), [Blockieren und Melden](architecture/blocking-and-reporting.md), [UML-Diagramme](architecture/uml-diagramme.md), [API-Referenz](#api-referenz) |
-| Erklärungen | Zusammenhänge und Design verstehen | [Architekturentscheidungen (ADR 001 bis 007)](#architekturentscheidungen), [Matching-Engine](matching/matching-engine.md) |
+| Erklärungen | Zusammenhänge und Design verstehen | [Architekturentscheidungen (ADR 001 bis 009)](#architekturentscheidungen), [Matching-Engine](matching/matching-engine.md) |
 
 Tutorials und How-to-Guides richten sich an Handlungen, Referenz und Erklärungen an Wissen. Diese Trennung verhindert, dass Lernmaterial, Aufgabenanleitungen und API-Details vermischt werden.
 
@@ -148,6 +148,7 @@ Weitere Abläufe stehen in [Chat und Nachrichten](architecture/messaging.md) und
 | [ADR-006](decisions/ADR-006-phase-3-nachtrag.md) | Matching-Seite, vorgeschlagene Interessen |
 | [ADR-007](decisions/ADR-007-phase-6-chat-funktionen.md) | Phase 6: Bearbeiten, Reaktionen, Medien, Archiv, Suche, Push |
 | [ADR-008](decisions/ADR-008-postgresql.md) | Wechsel der Datenbank auf PostgreSQL |
+| [ADR-009](decisions/ADR-009-sprachumschaltung.md) | Sprachumschaltung Deutsch und English |
 
 ## Konfiguration
 
@@ -280,6 +281,8 @@ dotnet ef migrations add <Name> --project Messenger.Infrastructure --startup-pro
 Beim Start mit `Database__MigrateOnStartup=true` werden offene Migrationen angewendet. Läuft die API noch, sperrt sie die Dateien: Beende sie vor dem Bauen (siehe [Fehlerbehebung](#fehlerbehebung)).
 
 ## API-Referenz
+
+**Sprache:** Der Client schickt `Accept-Language: de` oder `en`. Fehlertexte (`title`, Feldmeldungen) kommen in dieser Sprache, ohne Angabe auf Deutsch.
 
 Alle Endpunkte außer `register`, `login`, `refresh`, `health` und `version` verlangen `Authorization: Bearer <Access Token>`. Unbeteiligte bekommen für Gruppen und Unterhaltungen `404` statt `403`, damit keine Existenz verraten wird. Die ausführliche Beschreibung der Chat-Endpunkte steht in [Chat und Nachrichten](architecture/messaging.md). Eine durchsuchbare Fassung liefert die API selbst unter `/scalar` (Entwicklung).
 
@@ -432,7 +435,8 @@ npx prettier --check apps packages
 
 ### Konventionen
 
-- **Sprache:** Oberfläche, Fehlermeldungen und Doku sind deutsch. Code-Bezeichner und Tests englisch. Kommentare erklären das Warum, nicht das Was.
+- **Sprache:** Die Oberfläche gibt es auf Deutsch und English (ADR-009), Deutsch ist die Quellsprache. Doku und Kommentare sind deutsch, Code-Bezeichner und Testnamen englisch. Kommentare erklären das Warum, nicht das Was.
+- **Texte:** Kein Text der Oberfläche steht fest in einer Vorlage oder einem Skript. Er kommt als `t('bereich.name')` aus `apps/web/src/i18n/messages/<bereich>.ts` (deutsch und englisch nebeneinander, TypeScript und ein Test prüfen, dass nichts fehlt). Servermeldungen bleiben im Quelltext deutsch und bekommen ihre englische Fassung in `ServerTexts.cs`. Ein Test liest den Quelltext und schlägt an, wenn eine Meldung fehlt. Zahlen und Daten formatierst du mit `dateFormat` und `numberFormat` aus `@weeoo/i18n`, nie mit festem `de-DE`.
 - **Schichten:** Neue Regeln gehören in `Domain` oder `Application`, nie in einen Controller. Zugriffsentscheidungen laufen ausschließlich durch `IGroupAuthorizer` und `IConversationAuthorizer`. Die Oberfläche darf Knöpfe ausblenden, geprüft wird immer auf dem Server.
 - **Entscheidungen:** Größere Entscheidungen kommen als ADR nach `docs/decisions/`. Jeder Schritt endet mit Tests und einer Freigabe.
 - **Branches:** Bisher wird direkt auf `main` gearbeitet. Für Beiträge Dritter ist diese Konvention vorgesehen (noch nicht erzwungen):
@@ -480,5 +484,5 @@ Kurzfassung des Sicherheitskonzepts:
 - [UML-Diagramme](architecture/uml-diagramme.md): Datenmodell und Abläufe
 - [Abnahme Phase 6](abnahme-phase-6.md): Ergebnis der Gesamtprüfung mit Bildern und offenen Punkten
 - [Matching-Engine](matching/matching-engine.md)
-- [Architekturentscheidungen](decisions/ADR-007-phase-6-chat-funktionen.md): ADR-001 bis ADR-008 im Ordner `docs/decisions/`
+- [Architekturentscheidungen](decisions/ADR-007-phase-6-chat-funktionen.md): ADR-001 bis ADR-009 im Ordner `docs/decisions/`
 - [Screenshots](screenshots/): Seite „Matching“ in vier Varianten

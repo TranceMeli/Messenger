@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { ConversationSummary } from '@weeoo/models'
 import { WAvatar } from '@weeoo/ui'
+import { t } from '@/i18n'
 import { formatListTime, previewOf } from '@/lib/chatFormat'
 import { topicStyle } from '@/lib/topics'
 import ChatIcon from './ChatIcon.vue'
@@ -25,21 +26,21 @@ const unread = computed(() => props.conversation.unreadCount)
 const last = computed(() => props.conversation.lastMessage)
 
 const preview = computed(() => {
-  if (last.value?.senderBlockedByMe) return 'Nachricht einer blockierten Person'
-  if (!last.value) return 'Noch keine Nachrichten'
+  if (last.value?.senderBlockedByMe) return t('row.blockedPerson')
+  if (!last.value) return t('row.noMessages')
   // Eine Datei erscheint als „Foto“ oder „Datei“, mit Text dahinter, wenn es einen gibt.
-  const fileLabel = last.value.attachmentKind === 'Image' ? 'Foto' : 'Datei'
+  const fileLabel = last.value.attachmentKind === 'Image' ? t('file.photo') : t('file.generic')
   const text = last.value.isDeleted
     ? last.value.deletedByModeration
-      ? 'Nachricht von der Moderation gelöscht'
-      : 'Nachricht gelöscht'
+      ? t('row.deletedByModeration')
+      : t('row.deleted')
     : last.value.attachmentKind
       ? last.value.body
-        ? `${fileLabel}: ${previewOf(last.value.body)}`
+        ? t('row.fileWithText', { file: fileLabel, text: previewOf(last.value.body) })
         : fileLabel
       : previewOf(last.value.body)
-  if (last.value.isMine) return `Du: ${text}`
-  return isGroup.value ? `${last.value.senderName}: ${text}` : text
+  if (last.value.isMine) return t('row.you', { text })
+  return isGroup.value ? t('row.sender', { name: last.value.senderName, text }) : text
 })
 </script>
 
@@ -72,7 +73,7 @@ const preview = computed(() => {
               data-testid="quiet"
             >
               <ChatIcon name="moon" :size="11" />
-              Ruhig
+              {{ t('row.quiet') }}
             </span>
           </span>
           <time
@@ -93,12 +94,12 @@ const preview = computed(() => {
               class="truncate font-semibold text-primary-soft-fg"
               data-testid="row-typing"
             >
-              {{ typing[0] }} schreibt …
+              {{ t('row.typing', { name: typing[0] ?? '' }) }}
             </span>
             <template v-else-if="draft">
-              <span class="shrink-0 font-semibold text-danger-fg" data-testid="draft"
-                >Entwurf:</span
-              >
+              <span class="shrink-0 font-semibold text-danger-fg" data-testid="draft">{{
+                t('row.draft')
+              }}</span>
               <span class="truncate">{{ previewOf(draft) }}</span>
             </template>
             <template v-else>
@@ -115,7 +116,7 @@ const preview = computed(() => {
               v-if="conversation.isMuted"
               name="bellOff"
               :size="16"
-              label="Stummgeschaltet"
+              :label="t('row.muted')"
               class="text-fg-2"
             />
             <span
@@ -127,7 +128,7 @@ const preview = computed(() => {
               {{ unread }}
             </span>
             <!-- Der Name der Zeile entsteht aus ihrem sichtbaren Text (WCAG 2.5.3): Die Zahl bekommt ihr Wort dazu. -->
-            <span v-if="unread > 0" class="sr-only">ungelesen</span>
+            <span v-if="unread > 0" class="sr-only">{{ t('row.unread') }}</span>
           </span>
         </div>
       </div>

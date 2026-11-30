@@ -68,7 +68,10 @@ async function mountComponent(component: object, path = '/groups/g1') {
   })
   await router.push(path)
   await router.isReady()
-  const wrapper = mount(component, { global: { plugins: [pinia, router] }, attachTo: document.body })
+  const wrapper = mount(component, {
+    global: { plugins: [pinia, router] },
+    attachTo: document.body,
+  })
   await flushPromises()
   return wrapper
 }
@@ -154,7 +157,9 @@ describe('reporting a member', () => {
     await wrapper.get('[data-testid="report-send"]').trigger('click')
     await flushPromises()
 
-    expect(wrapper.get('[role="dialog"]').text()).toContain('Du hast diese Person bereits gemeldet.')
+    expect(wrapper.get('[role="dialog"]').text()).toContain(
+      'Du hast diese Person bereits gemeldet.',
+    )
   })
 
   it('starts empty again after cancelling', async () => {
@@ -214,7 +219,9 @@ describe('blocking a member', () => {
   })
 
   it('shows people that are already blocked as blocked', async () => {
-    mocks.blocked.mockResolvedValue([{ userId: 'p', displayName: 'Pia', blockedAt: '2026-11-26T10:00:00' }])
+    mocks.blocked.mockResolvedValue([
+      { userId: 'p', displayName: 'Pia', blockedAt: '2026-11-26T10:00:00' },
+    ])
 
     const wrapper = await mountComponent(GroupDetailView)
 
@@ -257,7 +264,9 @@ describe('blocked people on the devices page', () => {
   })
 
   it('lists blocked people and lifts a block', async () => {
-    mocks.blocked.mockResolvedValueOnce([entry('p', 'Pia'), entry('q', 'Quirin')]).mockResolvedValue([entry('q', 'Quirin')])
+    mocks.blocked
+      .mockResolvedValueOnce([entry('p', 'Pia'), entry('q', 'Quirin')])
+      .mockResolvedValue([entry('q', 'Quirin')])
     mocks.unblock.mockResolvedValue(undefined)
     const wrapper = await mountComponent(DevicesView, '/devices')
     expect(wrapper.get('[data-testid="blocked-people"]').text()).toContain('Pia')

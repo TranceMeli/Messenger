@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { InterestCategory } from '@weeoo/models'
 import { WChip } from '@weeoo/ui'
+import { catalogText } from '@/lib/catalog'
 
 /**
  * Die Interessenauswahl für Onboarding und die Seite „Matching“. Der Baustein hält keine eigene Auswahl,
@@ -21,12 +22,12 @@ function toggle(id: number, on: boolean) {
 <template>
   <div class="flex flex-col gap-5">
     <section v-for="category in categories" :key="category.id">
-      <h2 class="mb-2 text-sm font-semibold text-fg-2">{{ category.name }}</h2>
+      <h2 class="mb-2 text-sm font-semibold text-fg-2">{{ catalogText(category.name) }}</h2>
       <div class="flex flex-wrap gap-2">
         <WChip
           v-for="interest in category.interests"
           :key="interest.id"
-          :label="interest.name"
+          :label="catalogText(interest.name)"
           :model-value="selected.has(interest.id)"
           @update:model-value="toggle(interest.id, $event)"
         />

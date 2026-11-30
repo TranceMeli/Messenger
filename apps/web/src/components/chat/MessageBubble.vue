@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import type { ChatMessageDto } from '@weeoo/models'
 import { WAvatar } from '@weeoo/ui'
+import { t } from '@/i18n'
 import { editMinutesLeft, formatClock } from '@/lib/chatFormat'
 import AttachmentView from './AttachmentView.vue'
 import ChatIcon from './ChatIcon.vue'
@@ -36,10 +37,8 @@ const emit = defineEmits<{
 }>()
 
 const deletedText = computed(() => {
-  if (props.message.deletedByModeration) return 'Diese Nachricht wurde von der Moderation gelöscht'
-  return props.message.isMine
-    ? 'Du hast diese Nachricht gelöscht'
-    : 'Diese Nachricht wurde gelöscht'
+  if (props.message.deletedByModeration) return t('bubble.deletedByModeration')
+  return props.message.isMine ? t('bubble.deletedByMe') : t('bubble.deleted')
 })
 
 const reactions = computed(() => props.message.reactions ?? [])
@@ -61,13 +60,13 @@ const revealed = ref(false)
       class="flex min-h-11 max-w-[80%] items-center gap-2 rounded-lg border border-dashed border-line px-3 text-sm text-fg-2"
     >
       <ChatIcon name="eyeOff" :size="18" />
-      <span>Nachricht einer blockierten Person</span>
+      <span>{{ t('bubble.blockedPerson') }}</span>
       <button
         type="button"
         class="min-h-11 px-1 font-semibold text-fg underline"
         @click="revealed = true"
       >
-        Anzeigen
+        {{ t('bubble.show') }}
       </button>
     </div>
   </div>
@@ -132,7 +131,9 @@ const revealed = ref(false)
           {{ message.body }}
         </p>
         <div class="mt-0.5 flex items-center justify-end gap-1.5 text-[11px]">
-          <span v-if="message.editedAt" class="italic" data-testid="edited-mark">bearbeitet</span>
+          <span v-if="message.editedAt" class="italic" data-testid="edited-mark">{{
+            t('bubble.edited')
+          }}</span>
           <time>{{ formatClock(message.createdAt) }}</time>
           <MessageStatus v-if="message.status" :status="message.status" />
           <button
@@ -142,7 +143,7 @@ const revealed = ref(false)
             data-testid="read-by"
             @click="emit('receipts', message.seq)"
           >
-            Gelesen von {{ message.readCount }}
+            {{ t('bubble.readBy', { count: message.readCount ?? 0 }) }}
           </button>
         </div>
       </div>
@@ -187,7 +188,9 @@ const revealed = ref(false)
             {{ message.body }}
           </p>
           <p class="mt-0.5 flex items-center justify-end gap-1.5 text-[11px] text-fg-2">
-            <span v-if="message.editedAt" class="italic" data-testid="edited-mark">bearbeitet</span>
+            <span v-if="message.editedAt" class="italic" data-testid="edited-mark">{{
+              t('bubble.edited')
+            }}</span>
             <time>{{ formatClock(message.createdAt) }}</time>
           </p>
         </div>

@@ -242,6 +242,44 @@ public sealed class PushTests : IDisposable
     }
 
     [Fact]
+    public async Task The_test_message_follows_the_language_of_the_request()
+    {
+        var a = await SignedInAsync();
+        await SubscribedAsync(a);
+
+        await a.Client.PostAsync("/api/push/test", null);
+        a.Client.DefaultRequestHeaders.AcceptLanguage.ParseAdd("en");
+        await a.Client.PostAsync("/api/push/test", null);
+
+        var sent = Sender.Sent.Select(s => s.Payload).ToList();
+        Assert.Equal(2, sent.Count);
+        Assert.Equal(("Mitteilungen sind eingeschaltet", "de"), (sent[0].Title, sent[0].Lang));
+        Assert.Equal(("Notifications are on", "en"), (sent[1].Title, sent[1].Lang));
+    }
+
+    [Fact]
+    public async Task A_group_message_notification_uses_the_language_from_each_profile()
+    {
+        var a = await SignedInAsync("Absender");
+        var german = await SignedInAsync("Deutsch");
+        var english = await SignedInAsync("English");
+        await english.Client.PutAsJsonAsync("/api/profile/me", new Messenger.Application.Profiles.Dtos.UpdateProfileRequest(
+            "English", null, "en", "Europe/London", true, false, false));
+        var (_, chat) = await GroupWithAsync("Sprachgruppe", a, german, english);
+        var germanEndpoint = await SubscribedAsync(german);
+        var englishEndpoint = await SubscribedAsync(english);
+
+        await SendAsync(a, chat, "Hallo zusammen");
+        await WaitForAsync(() => Sender.Sent.Count(s => s.Target.Endpoint == germanEndpoint || s.Target.Endpoint == englishEndpoint) == 2);
+
+        var forGerman = Sender.Sent.Single(s => s.Target.Endpoint == germanEndpoint).Payload;
+        var forEnglish = Sender.Sent.Single(s => s.Target.Endpoint == englishEndpoint).Payload;
+        Assert.Equal(("de", "Neue Nachricht in Sprachgruppe"), (forGerman.Lang, forGerman.Title));
+        Assert.Equal(("en", "New message in Sprachgruppe"), (forEnglish.Lang, forEnglish.Title));
+        Assert.DoesNotContain("Hallo zusammen", forEnglish.Title);
+    }
+
+    [Fact]
     public async Task A_test_without_subscription_is_not_found_and_an_expired_one_is_removed()
     {
         var a = await SignedInAsync();

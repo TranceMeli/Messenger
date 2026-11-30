@@ -8,6 +8,8 @@ import type {
   OpennessLevel,
 } from '@weeoo/models'
 import { WChip, WSegmented, WToggle, type SegmentOption } from '@weeoo/ui'
+import { computed } from 'vue'
+import { t } from '@/i18n'
 
 /**
  * Die Präferenzen aus dem Onboarding (Größe, Intensität, Zeiten) und auf der Seite „Matching“ derselbe Baustein.
@@ -17,42 +19,42 @@ import { WChip, WSegmented, WToggle, type SegmentOption } from '@weeoo/ui'
 defineProps<{ advanced?: boolean }>()
 const model = defineModel<MatchingPreferences>({ required: true })
 
-const modeOptions: SegmentOption<MatchingMode>[] = [
-  { value: 'Combined', label: 'Kombiniert' },
-  { value: 'InterestsOnly', label: 'Nur Interessen' },
-  { value: 'Complementary', label: 'Ergänzend' },
-]
-const modeHint: Partial<Record<MatchingMode, string>> = {
-  Combined: 'Kombiniert: Interessen und Ziele zählen gemeinsam.',
-  InterestsOnly: 'Nur Interessen: Gleiche Themen kommen zuerst.',
-  Complementary: 'Ergänzend: Unterschiedliche Stärken passen zusammen.',
-}
-const opennessOptions: SegmentOption<OpennessLevel>[] = [
-  { value: 'Low', label: 'Gering' },
-  { value: 'Medium', label: 'Mittel' },
-  { value: 'High', label: 'Hoch' },
-]
-const sizeOptions: SegmentOption<GroupSizePreference>[] = [
-  { value: 'Small', label: 'Klein', hint: '3–5' },
-  { value: 'Medium', label: 'Mittel', hint: '5–10' },
-  { value: 'Large', label: 'Groß', hint: '10+' },
-]
-const intensityOptions: SegmentOption<ConversationIntensity>[] = [
-  { value: 'Quiet', label: 'Ruhig' },
-  { value: 'Normal', label: 'Normal' },
-  { value: 'Lively', label: 'Lebhaft' },
-]
-const timeOptions: { value: ActivityTime; label: string }[] = [
-  { value: 'Morning', label: 'Morgens' },
-  { value: 'Afternoon', label: 'Nachmittags' },
-  { value: 'Evening', label: 'Abends' },
-  { value: 'Weekend', label: 'Wochenende' },
-]
-const intensityHint: Record<ConversationIntensity, string> = {
-  Quiet: 'Ruhig: eher selten Nachrichten, in Ruhe antworten.',
-  Normal: 'Normal: ein paar Nachrichten pro Tag.',
-  Lively: 'Lebhaft: viel Austausch, oft mehrmals täglich.',
-}
+const modeOptions = computed<SegmentOption<MatchingMode>[]>(() => [
+  { value: 'Combined', label: t('prefs.mode.Combined') },
+  { value: 'InterestsOnly', label: t('prefs.mode.InterestsOnly') },
+  { value: 'Complementary', label: t('prefs.mode.Complementary') },
+])
+const modeHint = computed<Partial<Record<MatchingMode, string>>>(() => ({
+  Combined: t('prefs.modeHint.Combined'),
+  InterestsOnly: t('prefs.modeHint.InterestsOnly'),
+  Complementary: t('prefs.modeHint.Complementary'),
+}))
+const opennessOptions = computed<SegmentOption<OpennessLevel>[]>(() => [
+  { value: 'Low', label: t('prefs.openness.Low') },
+  { value: 'Medium', label: t('prefs.openness.Medium') },
+  { value: 'High', label: t('prefs.openness.High') },
+])
+const sizeOptions = computed<SegmentOption<GroupSizePreference>[]>(() => [
+  { value: 'Small', label: t('prefs.size.Small'), hint: '3–5' },
+  { value: 'Medium', label: t('prefs.size.Medium'), hint: '5–10' },
+  { value: 'Large', label: t('prefs.size.Large'), hint: '10+' },
+])
+const intensityOptions = computed<SegmentOption<ConversationIntensity>[]>(() => [
+  { value: 'Quiet', label: t('prefs.intensity.Quiet') },
+  { value: 'Normal', label: t('prefs.intensity.Normal') },
+  { value: 'Lively', label: t('prefs.intensity.Lively') },
+])
+const timeOptions = computed<{ value: ActivityTime; label: string }[]>(() => [
+  { value: 'Morning', label: t('prefs.time.Morning') },
+  { value: 'Afternoon', label: t('prefs.time.Afternoon') },
+  { value: 'Evening', label: t('prefs.time.Evening') },
+  { value: 'Weekend', label: t('prefs.time.Weekend') },
+])
+const intensityHint = computed<Record<ConversationIntensity, string>>(() => ({
+  Quiet: t('prefs.intensityHint.Quiet'),
+  Normal: t('prefs.intensityHint.Normal'),
+  Lively: t('prefs.intensityHint.Lively'),
+}))
 
 // Immer ein neues Objekt ausgeben, damit der Elternteil die Änderung sicher erkennt.
 function patch(change: Partial<MatchingPreferences>) {
@@ -71,10 +73,10 @@ function toggleTime(time: ActivityTime, on: boolean) {
 <template>
   <div class="flex flex-col gap-6">
     <div v-if="advanced">
-      <h2 class="mb-2 font-semibold">Zuordnung</h2>
+      <h2 class="mb-2 font-semibold">{{ t('prefs.mode') }}</h2>
       <WSegmented
         :model-value="model.mode"
-        label="Zuordnung"
+        :label="t('prefs.mode')"
         :options="modeOptions"
         @update:model-value="patch({ mode: $event })"
       />
@@ -82,30 +84,30 @@ function toggleTime(time: ActivityTime, on: boolean) {
     </div>
 
     <div>
-      <h2 class="mb-2 font-semibold">Gruppengröße</h2>
+      <h2 class="mb-2 font-semibold">{{ t('prefs.size') }}</h2>
       <WSegmented
         :model-value="model.groupSize"
-        label="Gruppengröße"
+        :label="t('prefs.size')"
         :options="sizeOptions"
         @update:model-value="patch({ groupSize: $event })"
       />
     </div>
 
     <div v-if="advanced">
-      <h2 class="mb-2 font-semibold">Offenheit für andere Perspektiven</h2>
+      <h2 class="mb-2 font-semibold">{{ t('prefs.openness') }}</h2>
       <WSegmented
         :model-value="model.openness"
-        label="Offenheit für andere Perspektiven"
+        :label="t('prefs.openness')"
         :options="opennessOptions"
         @update:model-value="patch({ openness: $event })"
       />
     </div>
 
     <div>
-      <h2 class="mb-2 font-semibold">Gesprächsintensität</h2>
+      <h2 class="mb-2 font-semibold">{{ t('prefs.intensity') }}</h2>
       <WSegmented
         :model-value="model.intensity"
-        label="Gesprächsintensität"
+        :label="t('prefs.intensity')"
         :options="intensityOptions"
         @update:model-value="patch({ intensity: $event })"
       />
@@ -113,7 +115,7 @@ function toggleTime(time: ActivityTime, on: boolean) {
     </div>
 
     <div>
-      <h2 class="mb-2 font-semibold">Wann bist du meist online?</h2>
+      <h2 class="mb-2 font-semibold">{{ t('prefs.times') }}</h2>
       <div class="flex flex-wrap gap-2">
         <WChip
           v-for="time in timeOptions"
@@ -128,8 +130,8 @@ function toggleTime(time: ActivityTime, on: boolean) {
     <div v-if="advanced" class="border-t border-divider pt-4">
       <WToggle
         :model-value="model.allowAssignments"
-        label="Neue Zuordnungen erlauben"
-        description="Pausieren, ohne Gruppen zu verlassen"
+        :label="t('prefs.allow')"
+        :description="t('prefs.allowDesc')"
         @update:model-value="patch({ allowAssignments: $event })"
       />
     </div>
@@ -150,9 +152,7 @@ function toggleTime(time: ActivityTime, on: boolean) {
         <rect x="5" y="11" width="14" height="9" rx="2" />
         <path d="M8 11V8a4 4 0 0 1 8 0v3" />
       </svg>
-      <span
-        >Diese Angaben nutzen wir nur für die Zuordnung. Andere Mitglieder sehen sie nicht.</span
-      >
+      <span>{{ t('prefs.privacy') }}</span>
     </div>
   </div>
 </template>

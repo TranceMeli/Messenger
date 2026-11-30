@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { nextTick, onMounted, ref } from 'vue'
+import { locale } from '@weeoo/i18n'
 import { EMOJI_GROUPS } from '@/lib/emojis'
+import { t } from '@/i18n'
 
 /**
  * Die Emoji-Auswahl. Ein Tipp fügt das Zeichen ein, die Auswahl bleibt offen für weitere. Per Tastatur: Tab wechselt
- * zwischen Reitern und Raster, Pfeiltasten bewegen sich im Raster, Esc schließt. Jedes Zeichen hat einen deutschen Namen
- * für Screenreader.
+ * zwischen Reitern und Raster, Pfeiltasten bewegen sich im Raster, Esc schließt. Jedes Zeichen hat einen Namen
+ * in der gewählten Sprache für Screenreader.
  */
 const emit = defineEmits<{ pick: [emoji: string]; close: [] }>()
 
@@ -54,11 +56,11 @@ onMounted(() => buttons()[0]?.focus())
   <div
     class="w-[19.5rem] rounded-lg border border-line bg-elevated p-2 shadow-lg"
     role="dialog"
-    aria-label="Emoji einfügen"
+    :aria-label="t('composer.emoji')"
     data-testid="emoji-picker"
     @keydown="onKeydown"
   >
-    <div class="mb-1 flex gap-1" role="tablist" aria-label="Kategorien">
+    <div class="mb-1 flex gap-1" role="tablist" :aria-label="t('emoji.categories')">
       <button
         v-for="g in EMOJI_GROUPS"
         :key="g.id"
@@ -69,7 +71,7 @@ onMounted(() => buttons()[0]?.focus())
           active === g.id ? 'bg-primary-soft outline-2 -outline-offset-2 outline-select-border' : ''
         "
         :aria-selected="active === g.id"
-        :aria-label="g.label"
+        :aria-label="g.label[locale]"
         :data-testid="`emoji-tab-${g.id}`"
         @click="choose(g.id)"
       >
@@ -80,7 +82,7 @@ onMounted(() => buttons()[0]?.focus())
       ref="grid"
       class="grid grid-cols-6 gap-0.5"
       role="group"
-      :aria-label="group().label"
+      :aria-label="group().label[locale]"
       data-testid="emoji-grid"
       @keydown="onGridKeydown"
     >
@@ -89,7 +91,7 @@ onMounted(() => buttons()[0]?.focus())
         :key="item.char"
         type="button"
         class="grid size-11 place-items-center rounded-md text-2xl hover:bg-surface-2 focus-visible:bg-surface-2"
-        :aria-label="item.name"
+        :aria-label="item.name[locale]"
         :data-testid="`emoji-${item.char}`"
         @click="emit('pick', item.char)"
       >

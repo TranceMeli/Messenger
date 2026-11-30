@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue'
 import type { ModerationNotice } from '@weeoo/models'
 import { WButton } from '@weeoo/ui'
+import { t } from '@/i18n'
 import { api } from '@/services/api'
 
 const notices = ref<ModerationNotice[]>([])
@@ -27,8 +28,8 @@ async function acknowledge(notice: ModerationNotice) {
 // Bewusst nur die Entscheidung: kein Hinweis darauf, wer gemeldet hat oder was gemeldet wurde.
 function text(notice: ModerationNotice): string {
   return notice.type === 'Removal'
-    ? `Du wurdest aus der Gruppe „${notice.groupName}“ entfernt. Sie wird dir nicht wieder zugeordnet.`
-    : `Du wurdest in der Gruppe „${notice.groupName}“ verwarnt. Bitte halte dich an die Gruppenregeln.`
+    ? t('notices.removal', { group: notice.groupName })
+    : t('notices.warning', { group: notice.groupName })
 }
 
 onMounted(load)
@@ -40,7 +41,7 @@ defineExpose({ load })
     v-if="notices.length > 0"
     class="mb-6 flex flex-col gap-3"
     data-testid="moderation-notices"
-    aria-label="Hinweise der Moderation"
+    :aria-label="t('notices.label')"
   >
     <li
       v-for="notice in notices"
@@ -53,7 +54,7 @@ defineExpose({ load })
         <strong>{{ notice.type === 'Removal' ? 'Entfernt' : 'Verwarnung' }}:</strong>
         {{ text(notice) }}
       </span>
-      <WButton variant="secondary" @click="acknowledge(notice)">Verstanden</WButton>
+      <WButton variant="secondary" @click="acknowledge(notice)">{{ t('notices.ack') }}</WButton>
     </li>
   </ul>
 </template>

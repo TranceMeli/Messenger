@@ -1,10 +1,14 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
+import { locale } from '@weeoo/i18n'
 import { WAvatar, WButton } from '@weeoo/ui'
 import BrandMark from '@/components/BrandMark.vue'
 import ModerationNotices from '@/components/ModerationNotices.vue'
+import LanguageSwitch from '@/components/LanguageSwitch.vue'
 import ThemeToggle from '@/components/ThemeToggle.vue'
+import { t } from '@/i18n'
+import { reconcileLanguage } from '@/lib/language'
 import { useAuthStore } from '@/stores/auth'
 import { useChatStore } from '@/stores/chat'
 
@@ -17,8 +21,11 @@ const chat = useChatStore()
 watch(
   () => auth.isAuthenticated,
   (authenticated) => {
-    if (authenticated) void chat.connect()
-    else void chat.disconnect()
+    if (authenticated) {
+      void chat.connect()
+      // Die im Browser gewählte Sprache gilt auch im Profil (und damit für Meldungen vom Server).
+      void reconcileLanguage()
+    } else void chat.disconnect()
   },
   { immediate: true },
 )
@@ -27,9 +34,9 @@ const fullBleed = computed(() => route.meta.fullBleed === true)
 
 // Ungelesene im Tab-Titel, ohne aufdringlich zu sein: „(3) Chats · WeeOo“.
 watch(
-  [() => route.meta.title, () => chat.totalUnread],
+  [() => route.meta.title, () => chat.totalUnread, locale],
   ([title, unread]) => {
-    const base = title ? `${title} · WeeOo` : 'WeeOo'
+    const base = title ? `${t(title)} · WeeOo` : 'WeeOo'
     document.title = unread > 0 ? `(${unread}) ${base}` : base
   },
   { immediate: true },
@@ -59,7 +66,7 @@ const navLink =
     href="#main"
     class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-on-primary"
   >
-    Zum Inhalt springen
+    {{ t('common.skipToContent') }}
   </a>
 
   <div class="flex flex-col" :class="fullBleed ? 'h-dvh' : 'min-h-dvh'">
@@ -73,23 +80,27 @@ const navLink =
         <nav
           v-if="auth.isAuthenticated && !route.meta.onboarding"
           class="order-last -mx-4 flex w-[calc(100%+2rem)] items-center gap-1 overflow-x-auto px-4 medium:order-none medium:mx-0 medium:w-auto medium:flex-wrap medium:overflow-visible medium:px-0"
-          aria-label="Hauptnavigation"
+          :aria-label="t('nav.main')"
         >
           <RouterLink
             to="/"
             :class="navLink"
             active-class="!bg-primary-soft !text-fg"
             exact-active-class="!bg-primary-soft !text-fg"
-            >Start</RouterLink
+            >{{ t('nav.home') }}</RouterLink
           >
           <RouterLink
             to="/chats"
             :class="navLink"
             active-class="!bg-primary-soft !text-fg"
-            :aria-label="chat.totalUnread > 0 ? `Chats, ${chat.totalUnread} ungelesen` : 'Chats'"
+            :aria-label="
+              chat.totalUnread > 0
+                ? t('nav.chatsUnread', { count: chat.totalUnread })
+                : t('nav.chats')
+            "
             data-testid="nav-chats"
           >
-            Chats
+            {{ t('nav.chats') }}
             <span
               v-if="chat.totalUnread > 0"
               class="ml-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-xs font-bold text-on-primary"
@@ -99,28 +110,29 @@ const navLink =
               {{ chat.totalUnread }}
             </span>
           </RouterLink>
-          <RouterLink to="/groups" :class="navLink" active-class="!bg-primary-soft !text-fg"
-            >Gruppen</RouterLink
-          >
-          <RouterLink to="/matching" :class="navLink" active-class="!bg-primary-soft !text-fg"
-            >Matching</RouterLink
-          >
-          <RouterLink to="/profile" :class="navLink" active-class="!bg-primary-soft !text-fg"
-            >Profil</RouterLink
-          >
-          <RouterLink to="/settings" :class="navLink" active-class="!bg-primary-soft !text-fg"
-            >Einstellungen</RouterLink
-          >
-          <RouterLink to="/devices" :class="navLink" active-class="!bg-primary-soft !text-fg"
-            >Geräte</RouterLink
-          >
+          <RouterLink to="/groups" :class="navLink" active-class="!bg-primary-soft !text-fg">{{
+            t('nav.groups')
+          }}</RouterLink>
+          <RouterLink to="/matching" :class="navLink" active-class="!bg-primary-soft !text-fg">{{
+            t('nav.matching')
+          }}</RouterLink>
+          <RouterLink to="/profile" :class="navLink" active-class="!bg-primary-soft !text-fg">{{
+            t('nav.profile')
+          }}</RouterLink>
+          <RouterLink to="/settings" :class="navLink" active-class="!bg-primary-soft !text-fg">{{
+            t('nav.settings')
+          }}</RouterLink>
+          <RouterLink to="/devices" :class="navLink" active-class="!bg-primary-soft !text-fg">{{
+            t('nav.devices')
+          }}</RouterLink>
         </nav>
 
         <div class="ml-auto flex items-center gap-2">
+          <LanguageSwitch />
           <ThemeToggle />
           <template v-if="auth.isAuthenticated && auth.user">
             <WAvatar :name="auth.user.displayName" :size="36" />
-            <WButton variant="secondary" @click="logout">Abmelden</WButton>
+            <WButton variant="secondary" @click="logout">{{ t('nav.logout') }}</WButton>
           </template>
         </div>
       </div>

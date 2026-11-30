@@ -5,6 +5,7 @@ import type { MatchingPreferences } from '@weeoo/models'
 import { WAlert, WButton } from '@weeoo/ui'
 import MatchingPreferencesForm from '@/components/matching/MatchingPreferencesForm.vue'
 import OnboardingLayout from '@/components/OnboardingLayout.vue'
+import { t } from '@/i18n'
 import { toFormError } from '@/lib/errors'
 import { useMatchingStore } from '@/stores/matching'
 
@@ -58,19 +59,19 @@ async function finish(withChanges: boolean) {
     :step="3"
     optional
     back-to="/onboarding/goals"
-    title="Wie magst du es?"
-    subtitle="Die Vorgaben passen für die meisten. Ändere nur, was dir wichtig ist."
+    :title="t('onb.prefsTitle')"
+    :subtitle="t('onb.prefsSubtitle')"
   >
-    <p v-if="loading" class="text-fg-2" role="status">Wird geladen …</p>
+    <p v-if="loading" class="text-fg-2" role="status">{{ t('common.loading') }}</p>
     <WAlert v-if="error">{{ error }}</WAlert>
 
     <MatchingPreferencesForm v-if="!loading" v-model="form" />
 
     <template #actions>
-      <WButton block :loading="saving" @click="finish(true)">Fertig: Gruppe suchen</WButton>
-      <WButton variant="ghost" block :disabled="saving" @click="finish(false)"
-        >Mit Standardwerten fortfahren</WButton
-      >
+      <WButton block :loading="saving" @click="finish(true)">{{ t('onb.finish') }}</WButton>
+      <WButton variant="ghost" block :disabled="saving" @click="finish(false)">{{
+        t('onb.defaults')
+      }}</WButton>
     </template>
   </OnboardingLayout>
 </template>

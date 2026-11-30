@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { WAlert, WBadge, WCard } from '@weeoo/ui'
 import WaitingCard from '@/components/WaitingCard.vue'
+import { t } from '@/i18n'
 import { toFormError } from '@/lib/errors'
 import { usePolling } from '@/lib/polling'
 import { useAuthStore } from '@/stores/auth'
@@ -18,9 +19,9 @@ const groups = computed(() => matching.groups)
 const subtitle = computed(() => {
   if (state.value === 'InGroup') {
     const count = matching.status?.groupCount ?? groups.value.length
-    return count === 1 ? 'Du bist in einer Gruppe.' : `Du bist in ${count} Gruppen.`
+    return count === 1 ? t('home.inOneGroup') : t('home.inGroups', { count })
   }
-  return 'Wir suchen eine passende Gruppe für dich.'
+  return t('home.searching')
 })
 
 /** Lädt den Status. Bei einer neuen Zuordnung kommen die Gruppen dazu. Gibt `false` zurück, sobald das Warten vorbei ist. */
@@ -47,7 +48,9 @@ onMounted(async () => {
 
 <template>
   <section class="rounded-xl bg-primary p-8 text-on-primary">
-    <h1 class="text-3xl font-bold tracking-tight">Hallo {{ auth.user?.displayName }}!</h1>
+    <h1 class="text-3xl font-bold tracking-tight">
+      {{ t('home.hello', { name: auth.user?.displayName ?? '' }) }}
+    </h1>
     <p class="mt-2 max-w-xl text-base">{{ subtitle }}</p>
   </section>
 
@@ -58,28 +61,28 @@ onMounted(async () => {
 
     <WCard v-else-if="state === 'InGroup'" data-testid="group-summary">
       <div class="mb-2 flex items-center gap-2">
-        <h2 class="text-lg font-semibold">Deine Gruppen</h2>
-        <WBadge variant="success">Zugeordnet</WBadge>
+        <h2 class="text-lg font-semibold">{{ t('home.yourGroups') }}</h2>
+        <WBadge variant="success">{{ t('home.matched') }}</WBadge>
       </div>
       <ul class="mb-3 flex flex-col gap-1">
         <li v-for="group in groups" :key="group.id" class="font-medium">{{ group.name }}</li>
       </ul>
-      <RouterLink to="/groups" class="inline-flex min-h-11 items-center font-semibold underline"
-        >Zu „Meine Gruppen“</RouterLink
-      >
+      <RouterLink to="/groups" class="inline-flex min-h-11 items-center font-semibold underline">{{
+        t('home.toGroups')
+      }}</RouterLink>
     </WCard>
 
     <WCard>
       <div class="mb-2 flex items-center gap-2">
-        <h2 class="text-lg font-semibold">Dein Profil</h2>
-        <WBadge variant="success">Bereit</WBadge>
+        <h2 class="text-lg font-semibold">{{ t('home.profile') }}</h2>
+        <WBadge variant="success">{{ t('home.ready') }}</WBadge>
       </div>
       <p class="mb-3 text-sm text-fg-2">
-        Anzeigename, Kurzbeschreibung und was andere sehen dürfen.
+        {{ t('home.profileHint') }}
       </p>
-      <RouterLink to="/profile" class="inline-flex min-h-11 items-center font-semibold underline"
-        >Profil bearbeiten</RouterLink
-      >
+      <RouterLink to="/profile" class="inline-flex min-h-11 items-center font-semibold underline">{{
+        t('home.editProfile')
+      }}</RouterLink>
     </WCard>
   </div>
 </template>

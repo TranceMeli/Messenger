@@ -18,6 +18,7 @@ import {
   type ChatConnection,
   type ConnectionState,
 } from '@weeoo/signalr-client'
+import { t as tr } from '@/i18n'
 import { firstUnread, quoteText, type LocalMessage } from '@/lib/chatFormat'
 import { checkFile, kindOfFile, MAX_ATTACHMENT_BYTES, formatBytes } from '@/lib/attachments'
 import { clearDrafts } from '@/lib/drafts'
@@ -137,9 +138,9 @@ export const useChatStore = defineStore('chat', () => {
 
   function errorText(e: unknown, fallback: string): string {
     const status = toApiProblem(e).status
-    if (status === 404) return 'Diese Unterhaltung ist nicht mehr verfügbar.'
-    if (status === 403) return 'In dieser Unterhaltung kannst du nicht mehr schreiben.'
-    if (status === 429) return 'Du sendest zu schnell. Bitte warte einen Moment.'
+    if (status === 404) return tr('chatStore.gone')
+    if (status === 403) return tr('chatStore.cannotWrite')
+    if (status === 429) return tr('chatStore.tooFast')
     return toApiProblem(e).title ?? fallback
   }
 
@@ -212,7 +213,7 @@ export const useChatStore = defineStore('chat', () => {
       if (openId.value && !conversations.value.some((c) => c.id === openId.value))
         lostAccessTo.value = openId.value
     } catch (e) {
-      listError.value = errorText(e, 'Die Chats konnten nicht geladen werden.')
+      listError.value = errorText(e, tr('chatStore.listFailed'))
     }
   }
 
@@ -270,7 +271,7 @@ export const useChatStore = defineStore('chat', () => {
       t.lastSeq = page.lastSeq
       t.loaded = true
     } catch (e) {
-      t.error = errorText(e, 'Die Nachrichten konnten nicht geladen werden.')
+      t.error = errorText(e, tr('chatStore.messagesFailed'))
     } finally {
       t.loading = false
     }
@@ -288,7 +289,7 @@ export const useChatStore = defineStore('chat', () => {
       t.hasMoreOlder = page.hasMore
       return page.messages.length
     } catch (e) {
-      t.error = errorText(e, 'Ältere Nachrichten konnten nicht geladen werden.')
+      t.error = errorText(e, tr('chatStore.olderFailed'))
       return 0
     } finally {
       t.loadingOlder = false
@@ -311,7 +312,7 @@ export const useChatStore = defineStore('chat', () => {
       }
       t.error = null
     } catch (e) {
-      t.error = errorText(e, 'Neue Nachrichten konnten nicht geladen werden.')
+      t.error = errorText(e, tr('chatStore.newerFailed'))
     }
   }
 
@@ -429,16 +430,15 @@ export const useChatStore = defineStore('chat', () => {
     const problem = toApiProblem(e)
     if (problem.status === 413)
       return {
-        text: `Zu groß. Erlaubt sind bis zu ${formatBytes(MAX_ATTACHMENT_BYTES)}.`,
+        text: tr('file.tooBig', { max: formatBytes(MAX_ATTACHMENT_BYTES) }),
         retryable: false,
       }
     if (problem.status === 400 || problem.status === 409)
-      return { text: problem.title ?? 'Die Datei wurde nicht angenommen.', retryable: false }
+      return { text: problem.title ?? tr('chatStore.fileRejected'), retryable: false }
     if (problem.status === 404 || problem.status === 403)
-      return { text: 'In dieser Unterhaltung kannst du nichts mehr senden.', retryable: false }
-    if (problem.status === 429)
-      return { text: 'Du sendest zu schnell. Bitte warte einen Moment.', retryable: true }
-    return { text: problem.title ?? 'Keine Verbindung.', retryable: true }
+      return { text: tr('chatStore.cannotSend'), retryable: false }
+    if (problem.status === 429) return { text: tr('chatStore.tooFast'), retryable: true }
+    return { text: problem.title ?? tr('chatStore.offline'), retryable: true }
   }
 
   async function deliverAttachment(id: string, local: LocalMessage) {
@@ -494,7 +494,7 @@ export const useChatStore = defineStore('chat', () => {
       const current = t.pending.find((p) => p.id === local.id)
       if (current) {
         current.state = 'failed'
-        current.error = errorText(e, 'Die Nachricht konnte nicht gesendet werden.')
+        current.error = errorText(e, tr('chatStore.sendFailed'))
       }
     }
   }

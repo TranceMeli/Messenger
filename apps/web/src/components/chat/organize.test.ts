@@ -676,7 +676,7 @@ describe('emoji picker', () => {
 
     const first = EMOJI_GROUPS[0]!.emojis[0]!
     expect(wrapper.get(`[data-testid="emoji-${first.char}"]`).attributes('aria-label')).toBe(
-      first.name,
+      first.name.de,
     )
     expect(document.activeElement).toBe(wrapper.get(`[data-testid="emoji-${first.char}"]`).element)
     wrapper.unmount()
@@ -685,7 +685,7 @@ describe('emoji picker', () => {
   it('gives every emoji a German name and no emoji appears twice', () => {
     const all = EMOJI_GROUPS.flatMap((g) => g.emojis)
 
-    expect(all.every((e) => e.name.length > 1)).toBe(true)
+    expect(all.every((e) => e.name.de.length > 1 && e.name.en.length > 1)).toBe(true)
     expect(new Set(all.map((e) => e.char)).size).toBe(all.length)
   })
 

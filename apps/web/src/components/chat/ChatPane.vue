@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { ReplyPreview } from '@weeoo/models'
 import { WAlert, WAvatar, WButton, WDialog } from '@weeoo/ui'
+import { t } from '@/i18n'
 import { buildTimeline, formatClock, quoteOf } from '@/lib/chatFormat'
 import { toFormError } from '@/lib/errors'
 import { topicStyle } from '@/lib/topics'
@@ -43,16 +44,14 @@ function reportMessage(seq: number) {
       conversationId: props.conversationId,
       seq,
       text: message.body,
-      privateVia: isGroup.value
-        ? null
-        : (summary.value.sharedGroupName ?? 'der gemeinsamen Gruppe'),
+      privateVia: isGroup.value ? null : (summary.value.sharedGroupName ?? t('pane.sharedGroup')),
     },
   }
 }
 
 function onReported() {
   reporting.value = null
-  notice.value = 'Danke. Deine Meldung ist bei den Moderatoren angekommen.'
+  notice.value = t('pane.reported')
   clearTimeout(noticeTimer)
   noticeTimer = setTimeout(() => (notice.value = null), 8000)
 }
@@ -134,8 +133,7 @@ async function jumpTo(seq: number, maxPages = 10) {
   )
     await chat.loadOlder(props.conversationId)
   await nextTick()
-  if (!listRef.value?.scrollToMessage(seq))
-    actionError.value = 'Die Nachricht ist nicht mehr verfügbar.'
+  if (!listRef.value?.scrollToMessage(seq)) actionError.value = t('pane.messageGone')
 }
 
 async function saveEdit(text: string) {
@@ -185,12 +183,12 @@ const isEmpty = computed(
 )
 
 const subtitle = computed(() => {
-  if (typingNames.value.length > 0) return `${typingNames.value[0]} schreibt …`
-  if (summary.value && !summary.value.canWrite) return 'Nur lesen'
-  if (isGroup.value) return 'Gruppenchat'
+  if (typingNames.value.length > 0) return t('typing.one', { name: typingNames.value[0] ?? '' })
+  if (summary.value && !summary.value.canWrite) return t('pane.readOnly')
+  if (isGroup.value) return t('pane.groupChat')
   return summary.value?.sharedGroupName
-    ? `Gemeinsame Gruppe: ${summary.value.sharedGroupName}`
-    : 'Privater Chat'
+    ? t('pane.sharedGroupLine', { name: summary.value.sharedGroupName })
+    : t('pane.privateChat')
 })
 
 // Treffer aus der Suche: Sobald der Verlauf geladen ist, geht es zur Nachricht (auch bei einem zweiten Treffer im
@@ -223,24 +221,24 @@ async function toggleMute() {
   try {
     await chat.setMuted(summary.value.id, !summary.value.isMuted)
   } catch {
-    muteError.value = 'Die Stummschaltung konnte nicht geändert werden.'
+    muteError.value = t('pane.muteFailed')
   }
 }
 
-const sayHello = () => void chat.send(props.conversationId, 'Hallo 👋')
+const sayHello = () => void chat.send(props.conversationId, t('pane.hello'))
 </script>
 
 <template>
   <section
     v-if="summary"
     class="flex min-h-0 flex-1 flex-col bg-app"
-    :aria-label="`Chat: ${summary.title}`"
+    :aria-label="t('pane.chatLabel', { title: summary.title })"
   >
     <header class="flex items-center gap-1 border-b border-divider bg-surface px-2 py-2">
       <RouterLink
         to="/chats"
         class="grid size-11 shrink-0 place-items-center rounded-md hover:bg-surface-2 medium:hidden"
-        aria-label="Zurück zur Chat-Liste"
+        :aria-label="t('pane.back')"
         data-testid="back"
       >
         <ChatIcon name="back" :size="24" />
@@ -271,7 +269,7 @@ const sayHello = () => void chat.send(props.conversationId, 'Hallo 👋')
         class="grid size-11 shrink-0 place-items-center rounded-md hover:bg-surface-2"
         :class="summary.isMuted ? 'bg-primary-soft' : ''"
         :aria-pressed="summary.isMuted"
-        :aria-label="summary.isMuted ? 'Stummschaltung aufheben' : 'Stummschalten'"
+        :aria-label="summary.isMuted ? t('menu.unmute') : t('menu.mute')"
         data-testid="mute-toggle"
         @click="toggleMute"
       >
@@ -281,7 +279,7 @@ const sayHello = () => void chat.send(props.conversationId, 'Hallo 👋')
         v-if="summary.groupId"
         :to="`/groups/${summary.groupId}`"
         class="grid size-11 shrink-0 place-items-center rounded-md hover:bg-surface-2 large:hidden"
-        aria-label="Gruppeninfo"
+        :aria-label="t('pane.groupInfo')"
         data-testid="group-info"
       >
         <ChatIcon name="info" :size="22" />
@@ -306,7 +304,7 @@ const sayHello = () => void chat.send(props.conversationId, 'Hallo 👋')
       v-if="thread.loading && !thread.loaded"
       class="flex min-h-0 flex-1 flex-col justify-end gap-3 p-3"
       role="status"
-      aria-label="Nachrichten werden geladen"
+      :aria-label="t('pane.loading')"
     >
       <div
         v-for="i in 4"
@@ -324,11 +322,11 @@ const sayHello = () => void chat.send(props.conversationId, 'Hallo 👋')
       <div class="grid size-16 place-items-center rounded-xl bg-danger-bg text-danger-fg">
         <ChatIcon name="alert" :size="30" />
       </div>
-      <p class="text-lg font-bold">Nachrichten konnten nicht geladen werden</p>
+      <p class="text-lg font-bold">{{ t('pane.loadFailed') }}</p>
       <p class="max-w-xs text-sm text-fg-2">{{ thread.error }}</p>
-      <WButton data-testid="reload-thread" @click="chat.loadLatest(conversationId)"
-        >Erneut versuchen</WButton
-      >
+      <WButton data-testid="reload-thread" @click="chat.loadLatest(conversationId)">{{
+        t('pane.retry')
+      }}</WButton>
     </div>
 
     <div
@@ -339,15 +337,19 @@ const sayHello = () => void chat.send(props.conversationId, 'Hallo 👋')
       <div class="grid size-16 place-items-center rounded-xl bg-primary-soft text-primary-soft-fg">
         <ChatIcon name="chat" :size="30" />
       </div>
-      <p class="text-lg font-bold">Noch keine Nachrichten</p>
+      <p class="text-lg font-bold">{{ t('pane.emptyTitle') }}</p>
       <p class="max-w-xs text-sm text-fg-2">
-        Schreib die erste Nachricht an „{{ summary.title }}“ und stell dich kurz vor.
+        {{ t('pane.emptyGroup', { title: summary.title }) }}
       </p>
       <p v-if="summary.sharedGroupName" class="text-xs text-fg-2" data-testid="shared-group">
-        Ihr kennt euch aus „{{ summary.sharedGroupName }}“.
+        {{ t('pane.knowFrom', { name: summary.sharedGroupName }) }}
       </p>
-      <WButton v-if="summary.canWrite" variant="secondary" data-testid="say-hello" @click="sayHello"
-        >Hallo sagen 👋</WButton
+      <WButton
+        v-if="summary.canWrite"
+        variant="secondary"
+        data-testid="say-hello"
+        @click="sayHello"
+        >{{ t('pane.sayHello') }}</WButton
       >
     </div>
 
@@ -403,35 +405,37 @@ const sayHello = () => void chat.send(props.conversationId, 'Hallo 👋')
       <div class="flex items-start gap-2.5 rounded-lg bg-surface-2 p-3" role="status">
         <ChatIcon name="lock" :size="20" class="mt-0.5 shrink-0 text-fg-2" />
         <div>
-          <p class="text-sm font-semibold">Du kannst hier nicht mehr schreiben</p>
-          <p class="text-[13px] text-fg-2">Der bisherige Verlauf bleibt für dich lesbar.</p>
+          <p class="text-sm font-semibold">{{ t('pane.cannotWrite') }}</p>
+          <p class="text-[13px] text-fg-2">{{ t('pane.historyReadable') }}</p>
         </div>
       </div>
     </div>
 
     <WDialog
       :open="deleting !== null"
-      :title="deleting?.byModeration ? 'Als Moderation löschen?' : 'Für alle löschen?'"
+      :title="deleting?.byModeration ? t('pane.deleteTitleMod') : t('pane.deleteTitle')"
       @close="deleting = null"
     >
       <p>
-        Die Nachricht verschwindet für alle in diesem Chat. Stattdessen steht dort „{{
-          deleting?.byModeration
-            ? 'Diese Nachricht wurde von der Moderation gelöscht'
-            : 'Diese Nachricht wurde gelöscht'
-        }}“. Das lässt sich nicht rückgängig machen.
+        {{
+          t('pane.deleteBody', {
+            placeholder: deleting?.byModeration
+              ? t('bubble.deletedByModeration')
+              : t('bubble.deleted'),
+          })
+        }}
       </p>
       <template #actions>
-        <WButton variant="secondary" :disabled="deleteBusy" @click="deleting = null"
-          >Abbrechen</WButton
-        >
+        <WButton variant="secondary" :disabled="deleteBusy" @click="deleting = null">{{
+          t('common.cancel')
+        }}</WButton>
         <WButton
           variant="danger"
           :loading="deleteBusy"
           data-autofocus
           data-testid="confirm-delete"
           @click="confirmDelete"
-          >Für alle löschen</WButton
+          >{{ t('pane.deleteConfirm') }}</WButton
         >
       </template>
     </WDialog>
@@ -475,7 +479,7 @@ const sayHello = () => void chat.send(props.conversationId, 'Hallo 👋')
     class="flex flex-1 items-center justify-center p-6 text-center text-fg-2"
     data-testid="chat-missing"
   >
-    <p v-if="chat.listLoaded">Diese Unterhaltung gibt es für dich nicht.</p>
-    <p v-else role="status">Wird geladen …</p>
+    <p v-if="chat.listLoaded">{{ t('pane.missing') }}</p>
+    <p v-else role="status">{{ t('common.loading') }}</p>
   </section>
 </template>

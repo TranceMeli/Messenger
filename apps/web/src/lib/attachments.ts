@@ -1,4 +1,6 @@
+import { numberFormat } from '@weeoo/i18n'
 import type { Attachment } from '@weeoo/models'
+import { t } from '@/i18n'
 
 /** So groß darf eine Datei sein. Muss zu `Media:MaxBytes` der API passen (Vorgabe 10 MB), der Server entscheidet. */
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
@@ -22,20 +24,19 @@ export const kindOfFile = (file: { name: string }): Attachment['kind'] =>
  * Inhalt selbst und lässt nur zu, was wirklich ein erlaubter Typ ist. Gibt eine Fehlermeldung zurück oder `null`.
  */
 export function checkFile(file: { name: string; size: number }): string | null {
-  if (file.size === 0) return 'Die Datei ist leer.'
+  if (file.size === 0) return t('file.empty')
   if (file.size > MAX_ATTACHMENT_BYTES)
-    return `Zu groß. Erlaubt sind bis zu ${formatBytes(MAX_ATTACHMENT_BYTES)}.`
+    return t('file.tooBig', { max: formatBytes(MAX_ATTACHMENT_BYTES) })
   const extension = extensionOf(file.name)
-  if (![...IMAGE_EXTENSIONS, ...DOCUMENT_EXTENSIONS].includes(extension))
-    return 'Dieser Dateityp ist nicht erlaubt.'
+  if (![...IMAGE_EXTENSIONS, ...DOCUMENT_EXTENSIONS].includes(extension)) return t('file.badType')
   return null
 }
 
-const number = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 })
+const number = { format: (n: number) => numberFormat({ maximumFractionDigits: 1 }).format(n) }
 
 /** „1,4 MB“, „230 KB“, „12 Byte“. */
 export function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} Byte`
+  if (bytes < 1024) return t('file.bytes', { count: bytes })
   if (bytes < 1024 * 1024) return `${number.format(bytes / 1024)} KB`
   return `${number.format(bytes / 1024 / 1024)} MB`
 }
@@ -49,5 +50,5 @@ export function typeLabel(contentType: string, fileName = ''): string {
   if (contentType.includes('csv')) return 'CSV'
   if (contentType.startsWith('text/')) return 'Text'
   if (contentType.startsWith('image/')) return contentType.slice(6).toUpperCase()
-  return extensionOf(fileName).toUpperCase() || 'Datei'
+  return extensionOf(fileName).toUpperCase() || t('file.generic')
 }

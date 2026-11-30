@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Reaction } from '@weeoo/models'
+import { t } from '@/i18n'
 import { reactionName } from '@/lib/reactions'
 
 /**
@@ -15,7 +16,7 @@ const emit = defineEmits<{ toggle: [emoji: string] }>()
   <ul
     class="mt-1 flex flex-wrap gap-1.5"
     :class="align === 'end' ? 'justify-end' : 'justify-start'"
-    aria-label="Reaktionen"
+    :aria-label="t('reactions.label')"
     data-testid="reactions"
   >
     <li v-for="r in reactions" :key="r.emoji">
@@ -29,7 +30,12 @@ const emit = defineEmits<{ toggle: [emoji: string] }>()
         "
         :disabled="!interactive"
         :aria-pressed="r.mine"
-        :aria-label="`${reactionName(r.emoji)}, ${r.count}${r.mine ? ', von dir' : ''}`"
+        :aria-label="
+          t(r.mine ? 'reactions.chipMine' : 'reactions.chip', {
+            name: reactionName(r.emoji),
+            count: r.count,
+          })
+        "
         :data-testid="`reaction-${r.emoji}`"
         @click="emit('toggle', r.emoji)"
       >

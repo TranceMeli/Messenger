@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
+import { t } from '@/i18n'
 import type { Attachment } from '@weeoo/models'
 import { WButton } from '@weeoo/ui'
 import { formatBytes, typeLabel } from '@/lib/attachments'
@@ -78,7 +79,7 @@ watch(
       type="button"
       class="block overflow-hidden rounded-lg focus-visible:ring-2 focus-visible:ring-focus"
       :style="{ width: `${box.width}px`, height: `${box.height}px` }"
-      :aria-label="`Bild öffnen: ${attachment.fileName}`"
+      :aria-label="t('attach.open', { name: attachment.fileName })"
       data-testid="attachment-open"
       @click="emit('open', seq)"
     >
@@ -92,18 +93,18 @@ watch(
       data-testid="attachment-failed"
     >
       <span class="flex items-center gap-1.5"
-        ><ChatIcon name="alert" :size="16" />Bild konnte nicht geladen werden</span
+        ><ChatIcon name="alert" :size="16" />{{ t('attach.failed') }}</span
       >
-      <WButton variant="secondary" data-testid="attachment-retry" @click="loadImage"
-        >Erneut laden</WButton
-      >
+      <WButton variant="secondary" data-testid="attachment-retry" @click="loadImage">{{
+        t('attach.reload')
+      }}</WButton>
     </div>
     <div
       v-else
       class="animate-pulse rounded-lg bg-surface-3"
       :style="{ width: `${box.width}px`, height: `${box.height}px` }"
       role="status"
-      :aria-label="`${attachment.fileName} wird geladen`"
+      :aria-label="t('attach.loading', { name: attachment.fileName })"
       data-testid="attachment-loading"
     />
   </div>
@@ -126,7 +127,7 @@ watch(
         type="button"
         class="grid size-11 shrink-0 place-items-center rounded-md hover:bg-black/10 focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50"
         :disabled="downloading"
-        :aria-label="`${attachment.fileName} herunterladen`"
+        :aria-label="t('attach.download', { name: attachment.fileName })"
         data-testid="attachment-download"
         @click="download"
       >

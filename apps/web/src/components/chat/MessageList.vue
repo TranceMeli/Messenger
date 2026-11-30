@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { t } from '@/i18n'
 import type { TimelineItem } from '@/lib/chatFormat'
 import ChatIcon from './ChatIcon.vue'
 import LocalBubble from './LocalBubble.vue'
@@ -135,14 +136,14 @@ defineExpose({ scrollToBottom, scrollToMessage })
       role="log"
       aria-live="polite"
       aria-relevant="additions"
-      aria-label="Nachrichten"
+      :aria-label="t('msgList.label')"
       tabindex="0"
       class="flex h-full flex-col gap-1.5 overflow-y-auto px-3 py-3 outline-none focus-visible:ring-2 focus-visible:ring-focus"
       data-testid="message-list"
       @scroll.passive="onScroll"
     >
       <p v-if="loadingOlder" class="self-center py-1 text-xs text-fg-2" role="status">
-        Ältere Nachrichten werden geladen …
+        {{ t('msgList.loadingOlder') }}
       </p>
 
       <template v-for="item in items" :key="item.key">
@@ -154,11 +155,13 @@ defineExpose({ scrollToBottom, scrollToMessage })
           v-else-if="item.kind === 'unread'"
           class="my-1 flex items-center gap-3"
           role="separator"
-          aria-label="Neue Nachrichten"
+          :aria-label="t('msgList.newMessages')"
           data-testid="unread-divider"
         >
           <div class="h-px flex-1 bg-primary" />
-          <span class="text-xs font-semibold text-primary-soft-fg">Neue Nachrichten</span>
+          <span class="text-xs font-semibold text-primary-soft-fg">{{
+            t('msgList.newMessages')
+          }}</span>
           <div class="h-px flex-1 bg-primary" />
         </div>
 
@@ -205,7 +208,7 @@ defineExpose({ scrollToBottom, scrollToMessage })
       @click="scrollToBottom"
     >
       <ChatIcon name="down" :size="18" />
-      Nach unten
+      {{ t('msgList.toBottom') }}
       <span
         v-if="missed > 0"
         class="grid h-[22px] min-w-[22px] place-items-center rounded-full bg-primary px-1.5 text-xs font-bold text-on-primary"

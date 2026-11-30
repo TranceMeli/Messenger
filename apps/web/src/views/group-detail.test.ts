@@ -40,7 +40,10 @@ const admin = member({ userId: 'a', displayName: 'Ada', role: 'Admin' })
 const mod = member({ userId: 'm', displayName: 'Mo', role: 'Moderator', bio: 'Ich male gern.' })
 const plain = member({ userId: 'p', displayName: 'Pia', language: 'de', timeZone: 'Europe/Berlin' })
 
-const detail = (role: GroupDetail['myRole'], overrides: Partial<GroupDetail> = {}): GroupDetail => ({
+const detail = (
+  role: GroupDetail['myRole'],
+  overrides: Partial<GroupDetail> = {},
+): GroupDetail => ({
   id: 'g1',
   name: 'Zeichnen & Musik',
   description: 'Wir zeichnen.',
@@ -223,7 +226,10 @@ describe('GroupDetailView', () => {
 
   it('says nothing about the group for a 404', async () => {
     mocks.detail.mockRejectedValue(
-      new AxiosError('x', 'ERR_BAD_REQUEST', undefined, undefined, { status: 404, data: {} } as never),
+      new AxiosError('x', 'ERR_BAD_REQUEST', undefined, undefined, {
+        status: 404,
+        data: {},
+      } as never),
     )
 
     const wrapper = await mountView()

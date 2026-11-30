@@ -15,7 +15,9 @@ public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logge
         await context.Response.WriteAsJsonAsync(new ProblemDetails
         {
             Status = StatusCodes.Status500InternalServerError,
-            Title = "Es ist ein unerwarteter Fehler aufgetreten.",
+            Title = ServerTexts.Translate(
+                "Es ist ein unerwarteter Fehler aufgetreten.",
+                ServerTexts.LanguageOf(context.Request.Headers.AcceptLanguage.ToString())),
             Extensions = { ["traceId"] = context.TraceIdentifier },
         }, ct);
         return true;

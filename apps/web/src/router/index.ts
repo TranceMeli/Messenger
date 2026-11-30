@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory, type RouterHistory } from 'vue-router'
+import { t, type MessageKey } from '@/i18n'
 import { useAuthStore } from '@/stores/auth'
 import { useMatchingStore } from '@/stores/matching'
 
@@ -10,7 +11,7 @@ declare module 'vue-router' {
     onboarding?: boolean
     /** Nutzt die ganze Fensterhöhe und -breite (Chat). */
     fullBleed?: boolean
-    title?: string
+    title?: MessageKey
   }
 }
 
@@ -22,91 +23,91 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
         path: '/',
         name: 'home',
         component: () => import('@/views/HomeView.vue'),
-        meta: { requiresAuth: true, title: 'Start' },
+        meta: { requiresAuth: true, title: 'title.home' },
       },
       {
         path: '/chats',
         name: 'chats',
         component: () => import('@/views/ChatsView.vue'),
-        meta: { requiresAuth: true, fullBleed: true, title: 'Chats' },
+        meta: { requiresAuth: true, fullBleed: true, title: 'title.chats' },
       },
       {
         path: '/chat/:id',
         name: 'chat',
         component: () => import('@/views/ChatsView.vue'),
-        meta: { requiresAuth: true, fullBleed: true, title: 'Chat' },
+        meta: { requiresAuth: true, fullBleed: true, title: 'title.chat' },
       },
       {
         path: '/profile',
         name: 'profile',
         component: () => import('@/views/ProfileView.vue'),
-        meta: { requiresAuth: true, title: 'Profil' },
+        meta: { requiresAuth: true, title: 'title.profile' },
       },
       {
         path: '/settings',
         name: 'settings',
         component: () => import('@/views/SettingsView.vue'),
-        meta: { requiresAuth: true, title: 'Einstellungen' },
+        meta: { requiresAuth: true, title: 'title.settings' },
       },
       {
         path: '/matching',
         name: 'matching-settings',
         component: () => import('@/views/MatchingSettingsView.vue'),
-        meta: { requiresAuth: true, title: 'Matching' },
+        meta: { requiresAuth: true, title: 'title.matching' },
       },
       {
         path: '/groups',
         name: 'groups',
         component: () => import('@/views/GroupsView.vue'),
-        meta: { requiresAuth: true, title: 'Meine Gruppen' },
+        meta: { requiresAuth: true, title: 'title.groups' },
       },
       {
         path: '/groups/:id',
         name: 'group-detail',
         component: () => import('@/views/GroupDetailView.vue'),
-        meta: { requiresAuth: true, title: 'Gruppe' },
+        meta: { requiresAuth: true, title: 'title.group' },
       },
       {
         path: '/groups/:id/reports',
         name: 'group-reports',
         component: () => import('@/views/GroupReportsView.vue'),
-        meta: { requiresAuth: true, title: 'Meldungen' },
+        meta: { requiresAuth: true, title: 'title.reports' },
       },
       {
         path: '/devices',
         name: 'devices',
         component: () => import('@/views/DevicesView.vue'),
-        meta: { requiresAuth: true, title: 'Geräte' },
+        meta: { requiresAuth: true, title: 'title.devices' },
       },
       {
         path: '/onboarding/interests',
         name: 'onboarding-interests',
         component: () => import('@/views/onboarding/OnboardingInterestsView.vue'),
-        meta: { requiresAuth: true, onboarding: true, title: 'Interessen' },
+        meta: { requiresAuth: true, onboarding: true, title: 'title.interests' },
       },
       {
         path: '/onboarding/goals',
         name: 'onboarding-goals',
         component: () => import('@/views/onboarding/OnboardingGoalsView.vue'),
-        meta: { requiresAuth: true, onboarding: true, title: 'Ziele' },
+        meta: { requiresAuth: true, onboarding: true, title: 'title.goals' },
       },
       {
         path: '/onboarding/preferences',
         name: 'onboarding-preferences',
         component: () => import('@/views/onboarding/OnboardingPreferencesView.vue'),
-        meta: { requiresAuth: true, onboarding: true, title: 'Präferenzen' },
+        meta: { requiresAuth: true, onboarding: true, title: 'title.preferences' },
       },
       {
         path: '/login',
         name: 'login',
         component: () => import('@/views/LoginView.vue'),
-        meta: { guestOnly: true, title: 'Anmelden' },
+        meta: { guestOnly: true, title: 'title.login' },
       },
       {
         path: '/register',
         name: 'register',
         component: () => import('@/views/RegisterView.vue'),
-        meta: { guestOnly: true, title: 'Registrieren' },
+        meta: { guestOnly: true, title: 'title.register' },
       },
       { path: '/:pathMatch(.*)*', redirect: '/' },
     ],
@@ -141,7 +142,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
   })
 
   router.afterEach((to) => {
-    document.title = to.meta.title ? `${to.meta.title} · WeeOo` : 'WeeOo'
+    document.title = to.meta.title ? `${t(to.meta.title)} · WeeOo` : 'WeeOo'
   })
 
   return router

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { t } from '@/i18n'
 import { useThemeStore } from '@/stores/theme'
 
 const theme = useThemeStore()
@@ -10,7 +11,7 @@ const isDark = computed(() => theme.effective === 'dark')
   <button
     type="button"
     class="inline-flex size-11 items-center justify-center rounded-md text-fg hover:bg-surface-2"
-    :aria-label="isDark ? 'Zum hellen Modus wechseln' : 'Zum dunklen Modus wechseln'"
+    :aria-label="isDark ? t('theme.toLight') : t('theme.toDark')"
     @click="theme.toggle()"
   >
     <svg

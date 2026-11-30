@@ -19,6 +19,7 @@ public sealed class WebPushSender(IOptions<PushOptions> options, ILogger<WebPush
             v = 1,
             kind = payload.Kind,
             title = payload.Title,
+            lang = payload.Lang,
             conversationId = payload.ConversationId,
             url = payload.ConversationId is { } id ? $"/chat/{id}" : "/chats",
         }, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));

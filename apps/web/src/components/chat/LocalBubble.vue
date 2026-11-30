@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { t } from '@/i18n'
 import { WButton } from '@weeoo/ui'
 import { formatBytes } from '@/lib/attachments'
 import { formatClock, type LocalMessage } from '@/lib/chatFormat'
@@ -47,7 +48,7 @@ const showPreview = computed(() => !!props.message.attachment?.previewUrl && !pr
             v-if="message.state === 'pending'"
             type="button"
             class="grid size-11 shrink-0 place-items-center rounded-md hover:bg-black/10 focus-visible:ring-2 focus-visible:ring-focus"
-            aria-label="Hochladen abbrechen"
+            :aria-label="t('local.cancelUpload')"
             data-testid="cancel-upload"
             @click="emit('cancel')"
           >
@@ -58,7 +59,7 @@ const showPreview = computed(() => !!props.message.attachment?.previewUrl && !pr
           v-if="message.state === 'pending'"
           class="mt-1.5"
           role="progressbar"
-          aria-label="Hochladen"
+          :aria-label="t('local.upload')"
           :aria-valuenow="message.progress ?? 0"
           aria-valuemin="0"
           aria-valuemax="100"
@@ -71,7 +72,7 @@ const showPreview = computed(() => !!props.message.attachment?.previewUrl && !pr
             />
           </div>
           <p class="mt-0.5 text-[11px] text-fg-2">
-            Wird hochgeladen · {{ message.progress ?? 0 }} %
+            {{ t('local.uploading', { progress: message.progress ?? 0 }) }}
           </p>
         </div>
       </div>
@@ -86,8 +87,8 @@ const showPreview = computed(() => !!props.message.attachment?.previewUrl && !pr
           v-else-if="message.state === 'failed'"
           class="inline-flex items-center gap-1 font-semibold text-danger-fg"
         >
-          <ChatIcon name="alert" :size="14" label="Nicht gesendet" />
-          Nicht gesendet
+          <ChatIcon name="alert" :size="14" :label="t('local.notSent')" />
+          {{ t('local.notSent') }}
         </span>
       </div>
     </div>
@@ -99,14 +100,16 @@ const showPreview = computed(() => !!props.message.attachment?.previewUrl && !pr
     >
       <span class="text-xs text-fg-2" data-testid="local-error">{{ message.error }}</span>
       <template v-if="message.file && message.retryable === false">
-        <WButton variant="secondary" data-testid="replace" @click="emit('replace')"
-          >Andere Datei wählen</WButton
-        >
+        <WButton variant="secondary" data-testid="replace" @click="emit('replace')">{{
+          t('local.pickOther')
+        }}</WButton>
       </template>
-      <WButton v-else variant="secondary" data-testid="retry" @click="emit('retry')"
-        >Erneut senden</WButton
-      >
-      <WButton variant="ghost" data-testid="discard" @click="emit('discard')">Verwerfen</WButton>
+      <WButton v-else variant="secondary" data-testid="retry" @click="emit('retry')">{{
+        t('local.resend')
+      }}</WButton>
+      <WButton variant="ghost" data-testid="discard" @click="emit('discard')">{{
+        t('local.discard')
+      }}</WButton>
     </div>
   </div>
 </template>

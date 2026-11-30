@@ -30,6 +30,7 @@ public sealed class MessageService(
     IMediaStorage storage,
     IMediaProcessor processor,
     IOptions<MessagingOptions> options,
+    IRequestLanguage language,
     TimeProvider time) : IMessageService
 {
     public const int DefaultPageSize = 50;
@@ -691,7 +692,7 @@ public sealed class MessageService(
     private const int QuoteMaxLength = 140;
 
     /// <summary>Das Zitat einer Antwort. Verrät nichts, was der Anfragende nicht sehen darf (Verlauf vor dem Beitritt, Blockierte).</summary>
-    private static ReplyPreviewDto? ToReplyPreview(
+    private ReplyPreviewDto? ToReplyPreview(
         Message m, ConversationAccess access, IReadOnlyDictionary<Guid, string> names, IReadOnlyCollection<Guid> blocked,
         IReadOnlyDictionary<Guid, Message> originals, IReadOnlyDictionary<Guid, MessageAttachment> attachments)
     {
@@ -711,7 +712,7 @@ public sealed class MessageService(
         // Ohne Text zitiert eine Nachricht mit Datei diese: „Foto“ oder den Dateinamen.
         if (flat.Length == 0 && attachments.TryGetValue(original.Id, out var attachment))
         {
-            flat = attachment.Kind == AttachmentKind.Image ? "Foto" : attachment.FileName;
+            flat = attachment.Kind == AttachmentKind.Image ? (language.Code == "en" ? "Photo" : "Foto") : attachment.FileName;
         }
 
         var text = original.IsDeleted || senderBlocked ? string.Empty
@@ -721,7 +722,7 @@ public sealed class MessageService(
             original.IsDeleted, false, senderBlocked);
     }
 
-    private static MessageDto ToDto(
+    private MessageDto ToDto(
         Message m, Guid viewer, ConversationAccess access, IReadOnlyDictionary<Guid, string> names, IReadOnlyCollection<Guid> blocked,
         IReadOnlyList<ReceiptCalculator.Recipient> recipients, IReadOnlyDictionary<Guid, Message> originals,
         IReadOnlyDictionary<Guid, List<ReactionDto>> reactions, IReadOnlyDictionary<Guid, MessageAttachment> attachments)

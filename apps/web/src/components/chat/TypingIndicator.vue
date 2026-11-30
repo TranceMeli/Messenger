@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { t } from '@/i18n'
 import { WAvatar } from '@weeoo/ui'
 
 const props = defineProps<{ names: string[] }>()
 
 const text = computed(() => {
   const [first, second] = props.names
-  if (props.names.length === 1) return `${first} schreibt …`
-  if (props.names.length === 2) return `${first} und ${second} schreiben …`
-  return 'Mehrere schreiben …'
+  if (props.names.length === 1) return t('typing.one', { name: first ?? '' })
+  if (props.names.length === 2) return t('typing.two', { first: first ?? '', second: second ?? '' })
+  return t('typing.many')
 })
 </script>
 

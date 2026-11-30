@@ -48,7 +48,8 @@ public sealed record PushTarget(string Endpoint, string P256dh, string Auth);
 /// Der Inhalt einer Mitteilung. <b>Nie der Nachrichtentext</b>: Er enthält nur, worum es geht (Chat, Absender) und wohin
 /// ein Klick führt. Den Satz dazu setzt der Service Worker zusammen.
 /// </summary>
-public sealed record PushPayload(string Kind, string Title, Guid? ConversationId);
+/// <param name="Lang">Sprache der Mitteilung („de“ oder „en“). Der Service Worker setzt den festen Satz dazu in dieser Sprache.</param>
+public sealed record PushPayload(string Kind, string Title, Guid? ConversationId, string Lang = "de");
 
 /// <summary>Verschickt eine Mitteilung an einen Browser. Austauschbar, damit Tests nichts ins Netz senden.</summary>
 public interface IPushSender

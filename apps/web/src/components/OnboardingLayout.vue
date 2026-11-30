@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
+import { t } from '@/i18n'
 import { WStepProgress } from '@weeoo/ui'
 
 defineProps<{
@@ -21,7 +22,7 @@ defineProps<{
           v-if="backTo"
           :to="backTo"
           class="inline-flex size-11 items-center justify-center rounded-md text-fg hover:bg-surface-2"
-          aria-label="Zurück"
+          :aria-label="t('onboarding.back')"
         >
           <svg
             width="24"
@@ -38,7 +39,8 @@ defineProps<{
           </svg>
         </RouterLink>
         <span class="text-sm font-semibold text-fg-2">
-          Schritt {{ step }} von {{ total ?? 3 }}<template v-if="optional"> · optional</template>
+          {{ t('onboarding.step', { step, total: total ?? 3 })
+          }}<template v-if="optional">{{ t('onboarding.optional') }}</template>
         </span>
       </div>
       <WStepProgress :current="step" :total="total ?? 3" />

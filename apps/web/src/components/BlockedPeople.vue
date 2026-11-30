@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue'
 import type { BlockedUser } from '@weeoo/models'
 import { WAlert, WButton, WCard } from '@weeoo/ui'
+import { t } from '@/i18n'
 import { toFormError } from '@/lib/errors'
 import { api } from '@/services/api'
 
@@ -38,18 +39,19 @@ onMounted(load)
 
 <template>
   <section aria-labelledby="blocked-heading" class="mt-10" data-testid="blocked-people">
-    <h2 id="blocked-heading" class="mb-1 text-xl font-bold tracking-tight">Blockierte Personen</h2>
+    <h2 id="blocked-heading" class="mb-1 text-xl font-bold tracking-tight">
+      {{ t('blocked.title') }}
+    </h2>
     <p class="mb-4 text-fg-2">
-      Du wirst mit diesen Personen künftig nie derselben Gruppe zugeordnet. Sie erfahren nicht, dass
-      du sie blockiert hast.
+      {{ t('blocked.intro') }}
     </p>
 
     <WAlert v-if="error" class="mb-4">{{ error }}</WAlert>
-    <p v-if="loading" class="text-fg-2" role="status">Wird geladen …</p>
+    <p v-if="loading" class="text-fg-2" role="status">{{ t('common.loading') }}</p>
 
     <WCard v-else>
       <p v-if="people.length === 0" class="text-fg-2" data-testid="no-blocked">
-        Du hast niemanden blockiert.
+        {{ t('blocked.none') }}
       </p>
       <ul v-else class="divide-y divide-divider">
         <li
@@ -62,10 +64,10 @@ onMounted(load)
           <WButton
             variant="secondary"
             :loading="busyId === person.userId"
-            :aria-label="`Blockade für ${person.displayName} aufheben`"
+            :aria-label="t('blocked.unblockFor', { name: person.displayName })"
             @click="unblock(person)"
           >
-            Aufheben
+            {{ t('blocked.unblock') }}
           </WButton>
         </li>
       </ul>

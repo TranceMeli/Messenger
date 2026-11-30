@@ -3,6 +3,7 @@ import { reactive, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { loginSchema, validate } from '@weeoo/validation'
 import { WAlert, WButton, WCard, WInput } from '@weeoo/ui'
+import { t } from '@/i18n'
 import { toFormError } from '@/lib/errors'
 import { useAuthStore } from '@/stores/auth'
 
@@ -38,19 +39,17 @@ async function submit() {
 
 <template>
   <div class="mx-auto max-w-md">
-    <h1 class="mb-1 text-3xl font-bold tracking-tight">Willkommen zurück</h1>
-    <p class="mb-6 text-fg-2">Melde dich an, um deine Gruppen und Unterhaltungen zu sehen.</p>
+    <h1 class="mb-1 text-3xl font-bold tracking-tight">{{ t('auth.login.title') }}</h1>
+    <p class="mb-6 text-fg-2">{{ t('auth.login.intro') }}</p>
 
     <WCard>
       <form class="flex flex-col gap-4" novalidate @submit.prevent="submit">
-        <WAlert v-if="expired" variant="info"
-          >Deine Sitzung ist abgelaufen. Bitte melde dich neu an.</WAlert
-        >
+        <WAlert v-if="expired" variant="info">{{ t('auth.login.expired') }}</WAlert>
         <WAlert v-if="formError">{{ formError }}</WAlert>
 
         <WInput
           v-model="form.email"
-          label="E-Mail"
+          :label="t('common.email')"
           type="email"
           autocomplete="email"
           :error="errors.email"
@@ -58,22 +57,22 @@ async function submit() {
         />
         <WInput
           v-model="form.password"
-          label="Passwort"
+          :label="t('common.password')"
           type="password"
           autocomplete="current-password"
           :error="errors.password"
           required
         />
 
-        <WButton type="submit" block :loading="loading">Anmelden</WButton>
+        <WButton type="submit" block :loading="loading">{{ t('auth.login.submit') }}</WButton>
       </form>
     </WCard>
 
     <p class="mt-4 text-center text-sm text-fg-2">
-      Noch kein Konto?
-      <RouterLink to="/register" class="font-semibold text-fg underline"
-        >Jetzt registrieren</RouterLink
-      >
+      {{ t('auth.login.noAccount') }}
+      <RouterLink to="/register" class="font-semibold text-fg underline">{{
+        t('auth.login.registerLink')
+      }}</RouterLink>
     </p>
   </div>
 </template>

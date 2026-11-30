@@ -1,0 +1,166 @@
+import { area } from '../area'
+
+export const groups = area(
+  {
+    'home.hello': 'Hallo {name}!',
+    'home.inOneGroup': 'Du bist in einer Gruppe.',
+    'home.inGroups': 'Du bist in {count} Gruppen.',
+    'home.searching': 'Wir suchen eine passende Gruppe für dich.',
+    'home.yourGroups': 'Deine Gruppen',
+    'home.matched': 'Zugeordnet',
+    'home.toGroups': 'Zu „Meine Gruppen“',
+    'home.profile': 'Dein Profil',
+    'home.ready': 'Bereit',
+    'home.profileHint': 'Anzeigename, Kurzbeschreibung und was andere sehen dürfen.',
+    'home.editProfile': 'Profil bearbeiten',
+
+    'groups.title': 'Meine Gruppen',
+    'groups.intro':
+      'Automatisch für dich gefunden. Du kannst jederzeit deine Einstellungen ändern.',
+    'groups.loading': 'Gruppen werden geladen …',
+    'groups.mutedToast': '„{name}“ ist stummgeschaltet.',
+    'groups.unmutedToast': 'Stummschaltung für „{name}“ aufgehoben.',
+    'groups.none': 'Du hast noch keine Gruppe.',
+    'groups.pickInterests': 'Interessen auswählen',
+    'groups.undo': 'Rückgängig',
+
+    'card.lastMember':
+      'Du bist das letzte Mitglied. Die Gruppe wird archiviert und nimmt niemanden mehr auf.',
+    'card.adminLeaves':
+      'Deine Admin-Rolle geht an einen Moderator, sonst an das dienstälteste Mitglied.',
+    'card.moderatorLeaves': 'Du gibst deine Moderator-Rolle ab.',
+    'card.members': '{count} Mitglieder · {topic}',
+    'card.quiet': 'Ruhig',
+    'card.seeks': 'Sucht Mitglieder',
+    'card.seeksHint':
+      'Die Gruppe ist klein geworden. Passende Menschen werden ihr zuerst zugeordnet.',
+    'card.muted': 'Stummgeschaltet',
+    'card.whyLabel': 'Warum diese Gruppe?',
+    'card.why': 'Warum du hier bist',
+    'card.unmute': 'Stummschaltung aufheben',
+    'card.mute': 'Stummschalten',
+    'card.details': 'Mitglieder & Details',
+    'card.leave': 'Gruppe verlassen',
+    'card.leaveTitle': '„{name}“ verlassen?',
+    'card.leave1': 'Du bekommst keine Nachrichten dieser Gruppe mehr.',
+    'card.leave2': 'Die Gruppe wird dir nicht wieder automatisch zugeordnet.',
+    'card.leave3': 'Das hilft uns, künftig besser zu dir passende Gruppen zu finden.',
+
+    'waiting.title': 'Deine Gruppe',
+    'waiting.searching': 'Wird gesucht',
+    'waiting.intro':
+      'Eine Gruppe entsteht, sobald genug Menschen gut zusammenpassen. Das kann etwas dauern. Du wirst automatisch zugeordnet.',
+    'waiting.steps': 'Ablauf',
+    'waiting.profileSaved': 'Profil gespeichert',
+    'waiting.done': 'Erledigt',
+    'waiting.looking': 'Passende Menschen werden gesucht',
+    'waiting.running': 'Läuft · {checked}',
+    'waiting.forming': 'Gruppe entsteht',
+    'waiting.adjust': 'Interessen anpassen',
+    'waiting.checked': 'Zuletzt geprüft {ago}',
+    'waiting.notChecked': 'Noch nicht geprüft',
+
+    'chats.offline': 'Keine Verbindung. Wird erneut versucht …',
+    'chats.title': 'Chats',
+    'chats.pick': 'Wähle eine Unterhaltung',
+    'chats.pickHint': 'Links siehst du deine Chats. Wähle einen aus, um zu lesen und zu schreiben.',
+
+    'onboarding.back': 'Zurück',
+    'onboarding.step': 'Schritt {step} von {total}',
+    'onboarding.optional': ' · optional',
+
+    'report.title': 'Meldung',
+    'report.titleMessage': 'Nachricht von {name} melden',
+    'report.titlePerson': '{name} melden',
+    'report.pickReason': 'Bitte wähle einen Grund aus.',
+    'report.privateNote':
+      'Das ist eine private Nachricht. Die Moderatoren der gemeinsamen Gruppe „{group}“ sehen nur diese Nachricht, nicht euren ganzen Chat. {name} erfährt nicht, dass sie von dir kommt.',
+    'report.groupNote':
+      'Deine Meldung sehen nur die Moderatoren dieser Gruppe. {name} erfährt nicht, dass sie von dir kommt.',
+    'report.whatHappened': 'Was ist passiert?',
+    'report.details': 'Möchtest du etwas ergänzen? (freiwillig)',
+    'report.send': 'Meldung senden',
+
+    'brand.logo': 'WeeOo Logo',
+  },
+  {
+    'home.hello': 'Hello {name}!',
+    'home.inOneGroup': 'You are in one group.',
+    'home.inGroups': 'You are in {count} groups.',
+    'home.searching': 'We are looking for a suitable group for you.',
+    'home.yourGroups': 'Your groups',
+    'home.matched': 'Matched',
+    'home.toGroups': 'Go to “My groups”',
+    'home.profile': 'Your profile',
+    'home.ready': 'Ready',
+    'home.profileHint': 'Display name, short bio and what others may see.',
+    'home.editProfile': 'Edit profile',
+
+    'groups.title': 'My groups',
+    'groups.intro': 'Found for you automatically. You can change your settings at any time.',
+    'groups.loading': 'Loading groups …',
+    'groups.mutedToast': '“{name}” is muted.',
+    'groups.unmutedToast': '“{name}” is no longer muted.',
+    'groups.none': 'You do not have a group yet.',
+    'groups.pickInterests': 'Choose interests',
+    'groups.undo': 'Undo',
+
+    'card.lastMember':
+      'You are the last member. The group will be archived and will not take in anyone else.',
+    'card.adminLeaves':
+      'Your admin role goes to a moderator, otherwise to the longest-standing member.',
+    'card.moderatorLeaves': 'You give up your moderator role.',
+    'card.members': '{count} members · {topic}',
+    'card.quiet': 'Quiet',
+    'card.seeks': 'Looking for members',
+    'card.seeksHint': 'The group has become small. Suitable people are placed in it first.',
+    'card.muted': 'Muted',
+    'card.whyLabel': 'Why this group?',
+    'card.why': 'Why you are here',
+    'card.unmute': 'Unmute',
+    'card.mute': 'Mute',
+    'card.details': 'Members & details',
+    'card.leave': 'Leave group',
+    'card.leaveTitle': 'Leave “{name}”?',
+    'card.leave1': 'You will no longer receive messages from this group.',
+    'card.leave2': 'You will not be placed in this group again automatically.',
+    'card.leave3': 'This helps us find groups that suit you better in future.',
+
+    'waiting.title': 'Your group',
+    'waiting.searching': 'Searching',
+    'waiting.intro':
+      'A group forms as soon as enough people fit well together. This can take a while. You will be placed automatically.',
+    'waiting.steps': 'Progress',
+    'waiting.profileSaved': 'Profile saved',
+    'waiting.done': 'Done',
+    'waiting.looking': 'Looking for matching people',
+    'waiting.running': 'In progress · {checked}',
+    'waiting.forming': 'Group forms',
+    'waiting.adjust': 'Adjust interests',
+    'waiting.checked': 'Last checked {ago}',
+    'waiting.notChecked': 'Not checked yet',
+
+    'chats.offline': 'No connection. Trying again …',
+    'chats.title': 'Chats',
+    'chats.pick': 'Choose a conversation',
+    'chats.pickHint': 'Your chats are on the left. Choose one to read and write.',
+
+    'onboarding.back': 'Back',
+    'onboarding.step': 'Step {step} of {total}',
+    'onboarding.optional': ' · optional',
+
+    'report.title': 'Report',
+    'report.titleMessage': 'Report message from {name}',
+    'report.titlePerson': 'Report {name}',
+    'report.pickReason': 'Please choose a reason.',
+    'report.privateNote':
+      'This is a private message. The moderators of the shared group “{group}” only see this message, not your whole chat. {name} will not learn that it came from you.',
+    'report.groupNote':
+      'Only the moderators of this group see your report. {name} will not learn that it came from you.',
+    'report.whatHappened': 'What happened?',
+    'report.details': 'Would you like to add something? (optional)',
+    'report.send': 'Send report',
+
+    'brand.logo': 'WeeOo logo',
+  },
+)

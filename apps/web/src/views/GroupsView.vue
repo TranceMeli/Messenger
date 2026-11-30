@@ -5,6 +5,7 @@ import type { GroupSummary } from '@weeoo/models'
 import { WAlert, WToast } from '@weeoo/ui'
 import GroupCard from '@/components/GroupCard.vue'
 import WaitingCard from '@/components/WaitingCard.vue'
+import { t } from '@/i18n'
 import { toFormError } from '@/lib/errors'
 import { usePolling } from '@/lib/polling'
 import { useMatchingStore } from '@/stores/matching'
@@ -42,8 +43,8 @@ async function setMuted(group: GroupSummary, muted: boolean) {
     await matching.setMuted(group.id, muted)
     showToast(
       muted
-        ? `„${group.name}“ ist stummgeschaltet.`
-        : `Stummschaltung für „${group.name}“ aufgehoben.`,
+        ? t('groups.mutedToast', { name: group.name })
+        : t('groups.unmutedToast', { name: group.name }),
       muted ? () => setMuted(group, false) : undefined,
     )
   } catch (e) {
@@ -85,12 +86,12 @@ onMounted(async () => {
 
 <template>
   <div class="mx-auto max-w-2xl">
-    <h1 class="mb-1 text-3xl font-bold tracking-tight">Meine Gruppen</h1>
+    <h1 class="mb-1 text-3xl font-bold tracking-tight">{{ t('groups.title') }}</h1>
     <p class="mb-6 text-fg-2">
-      Automatisch für dich gefunden. Du kannst jederzeit deine Einstellungen ändern.
+      {{ t('groups.intro') }}
     </p>
 
-    <p v-if="loading" class="text-fg-2" role="status">Gruppen werden geladen …</p>
+    <p v-if="loading" class="text-fg-2" role="status">{{ t('groups.loading') }}</p>
     <WAlert v-else-if="error">{{ error }}</WAlert>
 
     <template v-else>
@@ -110,10 +111,10 @@ onMounted(async () => {
       <WaitingCard v-else-if="waiting" :status="matching.status" />
 
       <p v-else class="text-fg-2" data-testid="no-groups">
-        Du hast noch keine Gruppe.
-        <RouterLink to="/matching" class="font-semibold text-fg underline"
-          >Interessen auswählen</RouterLink
-        >
+        {{ t('groups.none') }}
+        <RouterLink to="/matching" class="font-semibold text-fg underline">{{
+          t('groups.pickInterests')
+        }}</RouterLink>
       </p>
     </template>
 
@@ -123,7 +124,7 @@ onMounted(async () => {
         :key="toast.id"
         class="pointer-events-auto w-full max-w-md"
         :message="toast.message"
-        :action-label="toast.undo ? 'Rückgängig' : undefined"
+        :action-label="toast.undo ? t('groups.undo') : undefined"
         :duration="toast.undo ? 8000 : 5000"
         @action="undoToast"
         @dismiss="toast = null"

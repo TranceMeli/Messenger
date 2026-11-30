@@ -1,47 +1,42 @@
 import type { ChatMessageDto, ReplyPreview } from '@weeoo/models'
+import { dateFormat } from '@weeoo/i18n'
+import { t } from '@/i18n'
 import { parseUtc } from '@/lib/time'
 
-const clock = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit' })
-const weekday = new Intl.DateTimeFormat('de-DE', { weekday: 'short' })
-const shortDate = new Intl.DateTimeFormat('de-DE', {
-  day: '2-digit',
-  month: '2-digit',
-  year: '2-digit',
-})
-const longDate = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'long' })
-const longDateYear = new Intl.DateTimeFormat('de-DE', {
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-})
+// Die Formate folgen der gewählten Sprache und werden bei jedem Aufruf neu geholt (gleiche Formate sind zwischengespeichert).
+const clock = () => dateFormat({ hour: '2-digit', minute: '2-digit' })
+const weekday = () => dateFormat({ weekday: 'short' })
+const shortDate = () => dateFormat({ day: '2-digit', month: '2-digit', year: '2-digit' })
+const longDate = () => dateFormat({ day: 'numeric', month: 'long' })
+const longDateYear = () => dateFormat({ day: 'numeric', month: 'long', year: 'numeric' })
 
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
 const DAY_MS = 24 * 60 * 60 * 1000
 
 /** „09:41“. */
 export function formatClock(iso: string): string {
-  return clock.format(parseUtc(iso))
+  return clock().format(parseUtc(iso))
 }
 
 /** Zeit in der Chat-Liste: heute die Uhrzeit, gestern „Gestern“, diese Woche der Wochentag, sonst das Datum. */
 export function formatListTime(iso: string, now: Date = new Date()): string {
   const date = parseUtc(iso)
   const days = Math.round((startOfDay(now) - startOfDay(date)) / DAY_MS)
-  if (days <= 0) return clock.format(date)
-  if (days === 1) return 'Gestern'
-  if (days < 7) return weekday.format(date).replace('.', '')
-  return shortDate.format(date)
+  if (days <= 0) return clock().format(date)
+  if (days === 1) return t('time.yesterday')
+  if (days < 7) return weekday().format(date).replace('.', '')
+  return shortDate().format(date)
 }
 
 /** Trenner im Verlauf: „Heute“, „Gestern“, „25. November“, bei anderem Jahr mit Jahr. */
 export function formatDayLabel(iso: string, now: Date = new Date()): string {
   const date = parseUtc(iso)
   const days = Math.round((startOfDay(now) - startOfDay(date)) / DAY_MS)
-  if (days === 0) return 'Heute'
-  if (days === 1) return 'Gestern'
+  if (days === 0) return t('time.today')
+  if (days === 1) return t('time.yesterday')
   return date.getFullYear() === now.getFullYear()
-    ? longDate.format(date)
-    : longDateYear.format(date)
+    ? longDate().format(date)
+    : longDateYear().format(date)
 }
 
 export const sameDay = (a: string, b: string) => startOfDay(parseUtc(a)) === startOfDay(parseUtc(b))
@@ -102,7 +97,7 @@ export function quoteText(body: string, max = 140): string {
 export function quoteOf(message: ChatMessageDto): ReplyPreview {
   // Ohne Text zitiert eine Nachricht mit Datei diese, wie es auch der Server tut.
   const fallback =
-    message.attachment?.kind === 'Image' ? 'Foto' : (message.attachment?.fileName ?? '')
+    message.attachment?.kind === 'Image' ? t('file.photo') : (message.attachment?.fileName ?? '')
   return {
     messageId: message.id,
     seq: message.seq,

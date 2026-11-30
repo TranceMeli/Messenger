@@ -1,3 +1,5 @@
+import { t } from '@/i18n'
+
 const STORAGE_KEY = 'weeoo.deviceIdentifier'
 
 /**
@@ -35,5 +37,5 @@ export function getDeviceName(userAgent: string = navigator.userAgent): string {
           : /Linux/.test(userAgent)
             ? 'Linux'
             : ''
-  return os ? `${browser} auf ${os}` : browser
+  return os ? t('device.on', { browser, os }) : browser
 }

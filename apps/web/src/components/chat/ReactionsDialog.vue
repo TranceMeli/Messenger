@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
+import { t } from '@/i18n'
 import type { ReactionDetail } from '@weeoo/models'
 import { WAlert, WAvatar, WButton, WDialog } from '@weeoo/ui'
 import { toFormError } from '@/lib/errors'
@@ -34,11 +35,11 @@ watch(
 </script>
 
 <template>
-  <WDialog :open="seq !== null" title="Reaktionen" @close="emit('close')">
-    <p v-if="loading" role="status">Wird geladen …</p>
+  <WDialog :open="seq !== null" :title="t('reactions.title')" @close="emit('close')">
+    <p v-if="loading" role="status">{{ t('common.loading') }}</p>
     <WAlert v-else-if="error">{{ error }}</WAlert>
     <template v-else-if="groups">
-      <p v-if="groups.length === 0" data-testid="no-reactions">Noch keine Reaktionen.</p>
+      <p v-if="groups.length === 0" data-testid="no-reactions">{{ t('reactions.none') }}</p>
       <section
         v-for="group in groups"
         :key="group.emoji"
@@ -65,7 +66,7 @@ watch(
       </section>
     </template>
     <template #actions>
-      <WButton variant="secondary" @click="emit('close')">Schließen</WButton>
+      <WButton variant="secondary" @click="emit('close')">{{ t('common.close') }}</WButton>
     </template>
   </WDialog>
 </template>

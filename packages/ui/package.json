@@ -16,5 +16,8 @@
   },
   "peerDependencies": {
     "vue": "^3.5.0"
+  },
+  "dependencies": {
+    "@weeoo/i18n": "*"
   }
 }

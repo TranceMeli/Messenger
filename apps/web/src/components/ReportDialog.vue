@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { t } from '@/i18n'
 import type { ReportReason } from '@weeoo/models'
 import { WAlert, WButton, WDialog, WTextarea } from '@weeoo/ui'
 import { toFormError } from '@/lib/errors'
@@ -24,7 +25,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ close: []; reported: [] }>()
 
-const reasons = reportReasons
+const reasons = computed(() => reportReasons())
 
 const reason = ref<ReportReason | null>(null)
 const details = ref('')
@@ -52,7 +53,7 @@ watch(
 async function send() {
   error.value = null
   if (!reason.value) {
-    reasonError.value = 'Bitte wähle einen Grund aus.'
+    reasonError.value = t('report.pickReason')
     return
   }
   reasonError.value = null
@@ -81,7 +82,7 @@ async function send() {
 <template>
   <WDialog
     :open="open"
-    :title="message ? `Nachricht von ${name} melden` : `${name} melden`"
+    :title="message ? t('report.titleMessage', { name }) : t('report.titlePerson', { name })"
     @close="emit('close')"
   >
     <blockquote
@@ -96,20 +97,16 @@ async function send() {
     </blockquote>
 
     <p v-if="message?.privateVia" class="mb-4" data-testid="report-private-note">
-      Das ist eine private Nachricht. Die Moderatoren der gemeinsamen Gruppe „{{
-        message.privateVia
-      }}“ sehen nur diese Nachricht, nicht euren ganzen Chat. {{ name }} erfährt nicht, dass sie von
-      dir kommt.
+      {{ t('report.privateNote', { group: message.privateVia, name }) }}
     </p>
     <p v-else class="mb-4">
-      Deine Meldung sehen nur die Moderatoren dieser Gruppe. {{ name }} erfährt nicht, dass sie von
-      dir kommt.
+      {{ t('report.groupNote', { name }) }}
     </p>
 
     <WAlert v-if="error" class="mb-4">{{ error }}</WAlert>
 
     <fieldset class="mb-4" :aria-describedby="reasonError ? 'report-reason-error' : undefined">
-      <legend class="mb-2 text-sm font-semibold text-fg">Was ist passiert?</legend>
+      <legend class="mb-2 text-sm font-semibold text-fg">{{ t('report.whatHappened') }}</legend>
       <div class="flex flex-col gap-1">
         <label
           v-for="option in reasons"
@@ -136,12 +133,7 @@ async function send() {
       </p>
     </fieldset>
 
-    <WTextarea
-      v-model="details"
-      label="Möchtest du etwas ergänzen? (freiwillig)"
-      :maxlength="500"
-      :rows="3"
-    />
+    <WTextarea v-model="details" :label="t('report.details')" :maxlength="500" :rows="3" />
 
     <template #actions>
       <WButton
@@ -150,9 +142,11 @@ async function send() {
         data-testid="report-cancel"
         @click="emit('close')"
       >
-        Abbrechen
+        {{ t('common.cancel') }}
       </WButton>
-      <WButton :loading="sending" data-testid="report-send" @click="send">Meldung senden</WButton>
+      <WButton :loading="sending" data-testid="report-send" @click="send">{{
+        t('report.send')
+      }}</WButton>
     </template>
   </WDialog>
 </template>

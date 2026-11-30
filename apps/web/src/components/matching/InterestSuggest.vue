@@ -2,6 +2,8 @@
 import { computed, onMounted, ref, useId } from 'vue'
 import type { SuggestionOutcome } from '@weeoo/models'
 import { WAlert, WButton, WInput } from '@weeoo/ui'
+import { t, type MessageKey } from '@/i18n'
+import { catalogText } from '@/lib/catalog'
 import { toFormError } from '@/lib/errors'
 import { useMatchingStore } from '@/stores/matching'
 
@@ -28,15 +30,8 @@ const categoryNames = computed(
 // Die Liste der eigenen Vorschläge ist eine Zugabe: Wenn sie nicht lädt, bleibt die Auswahl nutzbar.
 onMounted(() => matching.loadSuggestions().catch(() => undefined))
 
-const messages: Record<SuggestionOutcome, (n: string) => string> = {
-  Created: (n) =>
-    `Danke! „${n}“ wird geprüft. Sobald genug Mitglieder es vorschlagen, erscheint es für alle.`,
-  Supported: (n) =>
-    `Danke! „${n}“ wurde schon vorgeschlagen. Mit deinem Vorschlag ist es der Freigabe näher.`,
-  Approved: (n) => `„${n}“ ist jetzt für alle verfügbar. Du findest es oben in der Auswahl.`,
-  AlreadyExists: (n) => `„${n}“ gibt es schon. Wähle es oben aus.`,
-  AlreadyPending: (n) => `Du hast „${n}“ schon vorgeschlagen. Es wird noch geprüft.`,
-}
+const outcomeText = (outcome: SuggestionOutcome, name: string) =>
+  t(`suggest.${outcome}` as MessageKey, { name })
 
 async function submit() {
   const categoryChoice = categoryId.value ?? categories.value[0]?.id
@@ -59,7 +54,7 @@ async function submit() {
 </script>
 
 <template>
-  <section class="flex flex-col gap-3" aria-label="Interesse vorschlagen">
+  <section class="flex flex-col gap-3" :aria-label="t('suggest.label')">
     <div>
       <button
         type="button"
@@ -68,7 +63,7 @@ async function submit() {
         :aria-controls="`${formId}-form`"
         @click="open = !open"
       >
-        Fehlt etwas? Interesse vorschlagen
+        {{ t('suggest.open') }}
       </button>
     </div>
 
@@ -80,41 +75,46 @@ async function submit() {
       @submit.prevent="submit"
     >
       <p class="text-sm text-fg-2">
-        Dein Vorschlag ist erst nur für dich sichtbar. Schlagen mehrere Mitglieder dasselbe vor,
-        erscheint es für alle.
+        {{ t('suggest.note') }}
       </p>
 
       <div class="flex flex-col gap-1.5">
-        <label :for="`${formId}-category`" class="text-sm font-semibold">Kategorie</label>
+        <label :for="`${formId}-category`" class="text-sm font-semibold">{{
+          t('suggest.category')
+        }}</label>
         <select
           :id="`${formId}-category`"
           :value="categoryId ?? categories[0]?.id"
           class="min-h-11 rounded-md border border-line bg-surface px-3 text-base text-fg"
           @change="categoryId = Number(($event.target as HTMLSelectElement).value)"
         >
-          <option v-for="c in categories" :key="c.id" :value="c.id">{{ c.name }}</option>
+          <option v-for="c in categories" :key="c.id" :value="c.id">
+            {{ catalogText(c.name) }}
+          </option>
         </select>
       </div>
 
       <WInput
         v-model="name"
-        label="Name des Interesses"
+        :label="t('suggest.name')"
         :maxlength="60"
-        hint="Zum Beispiel „Brettspiele“. Bis zu 60 Zeichen."
+        :hint="t('suggest.hint')"
         :error="error"
       />
 
-      <WAlert v-if="result" variant="success">{{ messages[result.outcome](result.name) }}</WAlert>
+      <WAlert v-if="result" variant="success">{{
+        outcomeText(result.outcome, result.name)
+      }}</WAlert>
 
       <div>
-        <WButton type="submit" :loading="sending" :disabled="name.trim().length === 0"
-          >Vorschlagen</WButton
-        >
+        <WButton type="submit" :loading="sending" :disabled="name.trim().length === 0">{{
+          t('suggest.submit')
+        }}</WButton>
       </div>
     </form>
 
     <div v-if="matching.mySuggestions.length > 0">
-      <h3 class="mb-1.5 text-sm font-semibold text-fg-2">Deine Vorschläge</h3>
+      <h3 class="mb-1.5 text-sm font-semibold text-fg-2">{{ t('suggest.mine') }}</h3>
       <ul class="flex flex-wrap gap-2" data-testid="my-suggestions">
         <li
           v-for="s in matching.mySuggestions"
@@ -123,9 +123,9 @@ async function submit() {
         >
           {{ s.name }}
           <!-- Als Text, nicht nur durch den gestrichelten Rand: Der Zustand darf nie nur an der Form hängen. -->
-          <span class="text-xs text-fg-2"
-            >Wird geprüft · {{ categoryNames.get(s.categoryId) ?? '' }}</span
-          >
+          <span class="text-xs text-fg-2">{{
+            t('suggest.pending', { category: catalogText(categoryNames.get(s.categoryId) ?? '') })
+          }}</span>
         </li>
       </ul>
     </div>

@@ -4,6 +4,7 @@ using System.Threading.RateLimiting;
 using FluentValidation;
 using Messenger.Api.Infrastructure;
 using Messenger.Application.Auth.Validators;
+using Messenger.Application.Common;
 using Messenger.Infrastructure;
 using Messenger.Infrastructure.Auth;
 using Messenger.Infrastructure.Persistence;
@@ -26,7 +27,14 @@ builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddValidatorsFromAssemblyContaining<RegisterRequestValidator>();
 
 // --- MVC, Validierung, Fehlerbehandlung ------------------------------------------------------
-builder.Services.AddControllers(o => o.Filters.Add<ValidationFilter>())
+// Sprache der Antworten: Der Client schickt sie als Accept-Language, Fehlertexte werden am Rand übersetzt.
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<IRequestLanguage, RequestLanguage>();
+builder.Services.AddControllers(o =>
+{
+    o.Filters.Add<ValidationFilter>();
+    o.Filters.Add<LocalizeProblemsFilter>();
+})
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.Configure<ApiBehaviorOptions>(o => o.SuppressModelStateInvalidFilter = false);
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();

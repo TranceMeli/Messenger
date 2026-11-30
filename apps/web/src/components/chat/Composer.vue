@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { ReplyPreview } from '@weeoo/models'
+import { t } from '@/i18n'
 import { FILE_ACCEPT, IMAGE_ACCEPT } from '@/lib/attachments'
 import { drafts, setDraft } from '@/lib/drafts'
 import ChatIcon from './ChatIcon.vue'
@@ -261,14 +262,18 @@ defineExpose({ focus: () => field.value?.focus(), pick })
       <ChatIcon name="reply" :size="20" class="shrink-0 text-primary-soft-fg" />
       <div class="min-w-0 flex-1 border-l-[3px] border-primary pl-2">
         <p class="text-xs font-bold">
-          Antwort an {{ replyingTo.senderId === meId ? 'dich selbst' : replyingTo.senderName }}
+          {{
+            t('composer.replyTo', {
+              name: replyingTo.senderId === meId ? t('composer.yourself') : replyingTo.senderName,
+            })
+          }}
         </p>
         <p class="truncate text-[13px] text-fg-2">{{ replyingTo.text }}</p>
       </div>
       <button
         type="button"
         class="grid size-11 shrink-0 place-items-center rounded-md text-fg-2 hover:bg-surface-2"
-        aria-label="Antwort abbrechen"
+        :aria-label="t('composer.cancelReply')"
         data-testid="cancel-reply"
         @click="emit('cancelReply')"
       >
@@ -282,13 +287,13 @@ defineExpose({ focus: () => field.value?.focus(), pick })
     >
       <ChatIcon name="edit" :size="20" class="shrink-0 text-primary-soft-fg" />
       <div class="min-w-0 flex-1 border-l-[3px] border-primary pl-2">
-        <p class="text-xs font-bold">Nachricht bearbeiten</p>
+        <p class="text-xs font-bold">{{ t('composer.editMessage') }}</p>
         <p class="truncate text-[13px] text-fg-2">{{ editing.text }}</p>
       </div>
       <button
         type="button"
         class="grid size-11 shrink-0 place-items-center rounded-md text-fg-2 hover:bg-surface-2"
-        aria-label="Bearbeiten abbrechen"
+        :aria-label="t('composer.cancelEdit')"
         data-testid="cancel-edit"
         @click="emit('cancelEdit')"
       >
@@ -305,7 +310,7 @@ defineExpose({ focus: () => field.value?.focus(), pick })
           :class="attachOpen ? 'bg-surface-2' : ''"
           aria-haspopup="menu"
           :aria-expanded="attachOpen"
-          aria-label="Datei anhängen"
+          :aria-label="t('composer.attach')"
           data-testid="attach"
           @click="toggleAttach"
         >
@@ -315,7 +320,7 @@ defineExpose({ focus: () => field.value?.focus(), pick })
           v-if="attachOpen"
           ref="attachMenu"
           role="menu"
-          aria-label="Anhängen"
+          :aria-label="t('composer.attachMenu')"
           class="absolute bottom-full left-0 z-20 mb-2 w-72 rounded-lg border border-line bg-elevated p-1.5 shadow-lg"
           @keydown="onAttachKeydown"
         >
@@ -327,7 +332,7 @@ defineExpose({ focus: () => field.value?.focus(), pick })
             @click="pick('image')"
           >
             <ChatIcon name="image" :size="20" />
-            Foto wählen
+            {{ t('composer.pickPhoto') }}
           </button>
           <button
             type="button"
@@ -337,11 +342,10 @@ defineExpose({ focus: () => field.value?.focus(), pick })
             @click="pick('file')"
           >
             <ChatIcon name="file" :size="20" />
-            Datei wählen
+            {{ t('composer.pickFile') }}
           </button>
           <p class="px-3 pt-1.5 pb-1 text-xs text-fg-2">
-            Bis 10 MB. Erlaubt: Bilder, PDF, Text, CSV und Office-Dokumente. Nur Mitglieder dieses
-            Chats können die Datei laden.
+            {{ t('composer.attachHint') }}
           </p>
         </div>
         <input
@@ -372,7 +376,7 @@ defineExpose({ focus: () => field.value?.focus(), pick })
         :class="emojiOpen ? 'bg-surface-2' : ''"
         aria-haspopup="dialog"
         :aria-expanded="emojiOpen"
-        aria-label="Emoji einfügen"
+        :aria-label="t('composer.emoji')"
         data-testid="emoji"
         @click="toggleEmoji"
       >
@@ -386,8 +390,8 @@ defineExpose({ focus: () => field.value?.focus(), pick })
         v-model="text"
         rows="1"
         class="max-h-40 min-h-11 flex-1 resize-none rounded-md border border-line bg-app px-3.5 py-[10px] text-[15px] leading-[22px] text-fg outline-none placeholder:text-fg-3 focus:border-select-border focus-visible:ring-2 focus-visible:ring-focus"
-        placeholder="Nachricht schreiben"
-        aria-label="Nachricht schreiben"
+        :placeholder="t('composer.write')"
+        :aria-label="t('composer.write')"
         data-testid="composer"
         :aria-invalid="tooLong"
         @input="onInput"
@@ -401,7 +405,7 @@ defineExpose({ focus: () => field.value?.focus(), pick })
           canSend ? 'bg-primary text-on-primary hover:bg-primary-hover' : 'bg-surface-2 text-fg-3'
         "
         :disabled="!canSend"
-        :aria-label="editing ? 'Änderung speichern' : 'Senden'"
+        :aria-label="editing ? t('composer.saveEdit') : t('composer.send')"
         data-testid="send"
       >
         <ChatIcon :name="editing ? 'check' : 'send'" :size="22" />
@@ -409,7 +413,7 @@ defineExpose({ focus: () => field.value?.focus(), pick })
     </div>
     <div class="mt-1 flex min-h-5 items-center justify-between gap-2 px-1 text-[11px] text-fg-2">
       <span class="hidden medium:inline">{{
-        editing ? 'Enter speichert · Esc bricht ab' : 'Enter sendet · Umschalt+Enter neue Zeile'
+        editing ? t('composer.keysEdit') : t('composer.keysSend')
       }}</span>
       <span
         v-if="showCounter"
