@@ -75,13 +75,15 @@ jobs:
         env:
           CI: 'true'
           PLAYWRIGHT_JSON_OUTPUT_NAME: ${{ github.workspace }}/results/e2e.json
-        run: npx playwright test --reporter=json,list
+        run: npx playwright test --reporter=json,list,html
 
       - name: Dashboard erzeugen
         if: always()
         run: |
           mkdir -p site
           node scripts/test-dashboard.mjs "$RESULTS" site/index.html
+          # Playwright-Bericht (Schritte, Bilder, Traces) neben dem Dashboard veröffentlichen.
+          if [ -d apps/web/playwright-report ]; then cp -r apps/web/playwright-report site/e2e-report; fi
 
       - uses: actions/upload-artifact@v4
         if: always()

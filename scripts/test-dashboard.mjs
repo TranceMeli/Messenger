@@ -66,9 +66,32 @@ const beTimes = trx.match(/<Times [^>]*start="([^"]+)"[^>]*finish="([^"]+)"/)
 be.ms = beTimes ? new Date(beTimes[2]) - new Date(beTimes[1]) : 0
 const slowest = [...results].sort((a, b) => b.ms - a.ms).slice(0, 8)
 
+// ---- Einzelne Tests für die Detailansicht: [Ebene, Gruppe, Titel, Status, ms]
+const details = []
+const short = (n) => String(n).replace(/^.*[\\/](apps|packages)[\\/]/, '$1/')
+for (const r of results) {
+  const full = defs.get(r.id) ?? 'Sonstige'
+  details.push([
+    'Backend',
+    full.split('.').slice(-1)[0],
+    r.name.replace(full + '.', ''),
+    r.outcome === 'Passed' ? 'pass' : r.outcome === 'Failed' ? 'fail' : 'skip',
+    Math.round(r.ms),
+  ])
+}
+
 // ---- Vitest
-const vitest = (f) => {
+const vitest = (f, layer) => {
   const j = JSON.parse(read(f))
+  for (const t of j.testResults)
+    for (const a of t.assertionResults ?? [])
+      details.push([
+        layer,
+        short(t.name),
+        a.fullName ?? a.title,
+        a.status === 'passed' ? 'pass' : a.status === 'failed' ? 'fail' : 'skip',
+        Math.round(a.duration ?? 0),
+      ])
   return {
     pass: j.numPassedTests,
     fail: j.numFailedTests,
@@ -78,10 +101,10 @@ const vitest = (f) => {
     ms: Math.max(...j.testResults.map((t) => t.endTime)) - j.startTime,
   }
 }
-const web = vitest('web.json')
+const web = vitest('web.json', 'Web-App')
 const pkgs = readdirSync(dir)
   .filter((f) => /^pkg-.*\.json$/.test(f))
-  .map((f) => ({ name: f.slice(4, -5), ...vitest(f) }))
+  .map((f) => ({ name: f.slice(4, -5), ...vitest(f, 'Pakete') }))
 const pk = pkgs.reduce(
   (a, p) => ({
     pass: a.pass + p.pass,
@@ -135,6 +158,14 @@ const e2e = {
   ms: pw.stats?.duration ?? 0,
 }
 e2e.fail = e2e.total - e2e.pass - e2e.skip - e2e.flaky
+for (const sp of specs)
+  details.push([
+    'E2E',
+    String(sp.file),
+    sp.title,
+    sp.status === 'expected' ? 'pass' : sp.status === 'skipped' ? 'skip' : 'fail',
+    Math.round(sp.ms),
+  ])
 const failures = specs.filter((s) => !['expected', 'skipped'].includes(s.status))
 
 // ---- Summe
@@ -187,6 +218,9 @@ const maxC = Math.max(...classes.map(([, v]) => v.pass + v.fail + v.skip))
 const e2eRows = [...e2eFiles.entries()].sort((a, b) => b[1].ms - a[1].ms)
 const maxE = Math.max(...e2eRows.map(([, v]) => v.ms), 1)
 
+const e2eReportLink = ci
+  ? '<p class="meta">Playwright-Bericht mit Schritten und Bildern: <a href="e2e-report/">E2E-Bericht öffnen</a></p>'
+  : ''
 const html = `<!doctype html>
 <html lang="de">
 <head>
@@ -216,7 +250,7 @@ h2{font-size:16px;margin:32px 0 12px;letter-spacing:.02em}
 table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:6px 8px;text-align:left;border-top:1px solid var(--line)}th{color:var(--fg2);font-weight:600;font-size:12px}td.r{text-align:right;font-variant-numeric:tabular-nums}
 .pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600;background:var(--ok-bg);color:var(--ok-fg)}.pill.bad{background:var(--bad-bg);color:var(--bad)}
 .legend{display:flex;gap:16px;font-size:12px;color:var(--fg2);margin-top:8px}.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
-.note{background:var(--soft);color:var(--soft-fg);border-radius:10px;padding:12px 16px;font-size:14px;margin-top:24px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}.filters input,.filters select{background:var(--surface2);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:6px 10px;font:inherit}.filters input{flex:1;min-width:200px}.pill.skip{background:var(--surface2);color:var(--fg2)}#more{margin-top:12px;background:var(--surface2);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:8px 16px;font:inherit;cursor:pointer}td{word-break:break-word}.note{background:var(--soft);color:var(--soft-fg);border-radius:10px;padding:12px 16px;font-size:14px;margin-top:24px}
 </style>
 </head>
 <body><main>
@@ -268,6 +302,46 @@ ${slowest.map((r) => `<tr><td>${esc(r.name.length > 60 ? r.name.slice(0, 58) + '
 
 <h2>Offene Fehler</h2>
 <section class="card">${failures.length ? `<table><tr><th>Datei</th><th>Test</th><th>Status</th></tr>${failures.map((f) => `<tr><td>${esc(f.file)}</td><td>${esc(f.title)}${f.error ? `<pre style="margin:6px 0 0;white-space:pre-wrap;font-size:12px;color:var(--fg2)">${esc(f.error)}</pre>` : ''}</td><td><span class="pill bad">${esc(f.status)}</span></td></tr>`).join('')}</table>` : '<p style="margin:0">Keine offenen Fehler. 🎉</p>'}</section>
+
+<h2>Alle Tests</h2>
+<section class="card" id="all">
+  <div class="filters">
+    <input id="q" type="search" placeholder="Suchen (Name, Datei, Klasse)" aria-label="Tests durchsuchen">
+    <select id="layer" aria-label="Ebene"><option value="">Alle Ebenen</option><option>Backend</option><option>Web-App</option><option>Pakete</option><option>E2E</option></select>
+    <select id="state" aria-label="Status"><option value="">Alle Status</option><option value="fail">fehlgeschlagen</option><option value="skip">übersprungen</option><option value="pass">bestanden</option></select>
+    <select id="order" aria-label="Sortierung"><option value="">Reihenfolge</option><option value="slow">Langsamste zuerst</option></select>
+    <span id="count" class="meta"></span>
+  </div>
+  <table id="rows"><thead><tr><th>Ebene</th><th>Gruppe</th><th>Test</th><th>Status</th><th>Dauer</th></tr></thead><tbody></tbody></table>
+  <button id="more" type="button" hidden>Mehr anzeigen</button>
+</section>
+${e2eReportLink}
+<script>
+const D = ${JSON.stringify(details).replace(/</g, '\\u003c')}
+const S = { pass: ['bestanden', ''], fail: ['fehlgeschlagen', ' bad'], skip: ['übersprungen', ' skip'] }
+const $ = (id) => document.getElementById(id)
+let shown = 100, list = D
+const fmt = (ms) => (ms >= 1000 ? (ms / 1000).toFixed(1).replace('.', ',') + ' s' : ms + ' ms')
+function render() {
+  const q = $('q').value.toLowerCase(), l = $('layer').value, st = $('state').value
+  list = D.filter((r) => (!l || r[0] === l) && (!st || r[3] === st) && (!q || (r[1] + ' ' + r[2]).toLowerCase().includes(q)))
+  if ($('order').value === 'slow') list = [...list].sort((a, b) => b[4] - a[4])
+  $('count').textContent = list.length + ' von ' + D.length + ' Tests'
+  const tb = $('rows').tBodies[0]
+  tb.replaceChildren(...list.slice(0, shown).map((r) => {
+    const tr = document.createElement('tr')
+    for (const [i, v] of [[0, r[0]], [1, r[1]], [2, r[2]]]) { const td = document.createElement('td'); td.textContent = v; tr.append(td) }
+    const ts = document.createElement('td'), sp = document.createElement('span')
+    sp.className = 'pill' + S[r[3]][1]; sp.textContent = S[r[3]][0]; ts.append(sp); tr.append(ts)
+    const td = document.createElement('td'); td.className = 'r'; td.textContent = fmt(r[4]); tr.append(td)
+    return tr
+  }))
+  $('more').hidden = list.length <= shown
+}
+for (const id of ['q', 'layer', 'state', 'order']) $(id).addEventListener('input', () => { shown = 100; render() })
+$('more').addEventListener('click', () => { shown += 200; render() })
+render()
+</script>
 
 <div class="note">Übersprungen: ${e2e.skip} E2E-Tests laufen nur auf Anfrage, weil sie Dateien schreiben (Screenshots und Abnahmelauf). ${ci ? 'Wird bei jedem Push auf main neu erzeugt.' : 'Lokaler Lauf.'} Es gibt noch keine Trendkurve.</div>
 </main></body></html>
