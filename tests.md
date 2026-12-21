@@ -1,16 +1,16 @@
 # Tests
 
-Status: 2026-11-30, after the language switch (ADR-009). This document describes what is tested in WeeOo and how to run it. The detailed phase 6 acceptance is in the [acceptance report](docs/abnahme-phase-6.md) (German).
+Status: 2026-12-14, after accounts without a mail server and the app moderation team (ADR-010). This document describes what is tested in WeeOo and how to run it. The detailed phase 6 acceptance is in the [acceptance report](docs/abnahme-phase-6.md) (German).
 
 ## Summary
 
 | Layer | Tool | Count | Result |
 |---|---|---|---|
-| Backend (domain, services, API, real time) | xUnit against real PostgreSQL | 869 | all passed |
-| Web app (components, stores, helpers) | Vitest, jsdom | 1158 | all passed |
+| Backend (domain, services, API, real time) | xUnit against real PostgreSQL | 906 | all passed |
+| Web app (components, stores, helpers) | Vitest, jsdom | 1240 | all passed |
 | Shared packages (`ui`, `validation`, `api-client`, `signalr-client`, `i18n`) | Vitest | 70 | all passed |
-| End to end (browser, multiple sessions, real time) | Playwright, Chromium | 42 | 40 passed, 2 skipped |
-| Accessibility | axe (WCAG 2.1 A and AA) | 13 views in light, dark and phone width, plus the English login and registration | 0 violations |
+| End to end (browser, multiple sessions, real time) | Playwright, Chromium | 48 | 46 passed, 2 skipped |
+| Accessibility | axe (WCAG 2.1 A and AA) | 13 views in light, dark and phone width, plus the English login and registration and the new account pages in German and English | 0 violations |
 | Types and style | `vue-tsc`, `tsc`, ESLint, Prettier | all workspaces | no errors |
 
 The two skipped E2E tests only run on request because they write files (screenshots and the acceptance run, see [Running](#running)).
@@ -23,9 +23,9 @@ The two skipped E2E tests only run on request because they write files (screensh
 - **Every bug gets a test.** Each defect found during acceptance received a test that prevents it from coming back.
 - **The server enforces permissions.** Tests check access through the API as well as the UI: a hidden button does not count as protection.
 
-## Backend (869 tests)
+## Backend (906 tests)
 
-The table counts test methods. Theories with several inputs run as individual cases, so the sum is lower than 869.
+The table counts test methods. Theories with several inputs run as individual cases, so the sum is lower than 906.
 
 | Area | Test methods | What is checked |
 |---|---|---|
@@ -38,27 +38,31 @@ The table counts test methods. Theories with several inputs run as individual ca
 | Search | 17 | Highlighted hits, accents and case, permissions (own chats only, nothing before the join date, nothing deleted, no blocked people) |
 | Privacy settings | 10 | Read receipts and typing indicator work in both directions, enforced on the server |
 | Push notifications | 22 | Subscription validation, known push services only, recipients (not the sender, muted users or blockers), never the message text, language per profile, delivery against a local push service (VAPID, encryption) |
+| Accounts without a mail server | 23 | Registration without a session, confirmation links (single use, wrong user, broken token), login before confirmation, resend, forgot password gives the same answer for known and unknown addresses, reset ends all sessions and lifts a lockout, weak passwords keep the link usable, link lifetimes, mails in the request language, local mailbox switched off |
+| App moderation team | 14 | Only configured addresses join (case-insensitive, nobody can grant it to themselves), queue holds reports against group admins only, everyone else gets 404, warn, dismiss and remove with notices, the group never ends up without an admin, parties do not decide their own report |
 | Language switch | 10 | `Accept-Language`, English error texts, numbers inside texts, **every message in the source code has an English version** |
 | Other | 11 | Catalog, test accounts, timestamp precision (microseconds) |
 
-## Web app (1158 tests)
+## Web app (1240 tests)
 
 Components, stores and helpers, each with a mocked API. Focus areas:
 
 - **Chat:** message list, bubbles, status, menus, replies, reactions, attachments and upload errors, image viewer, emoji picker, search, archive and pinning. Plus the race conditions that occur in practice: older responses never overwrite newer ones, catching up after a connection loss, the "New messages" divider.
 - **Pages:** login, registration, onboarding, matching settings, groups, group detail, moderation, profile, settings, devices, push states (on, off, blocked, unavailable).
 - **Language:** German and English have the same keys and placeholders, nothing is empty or untranslated, pages switch without a reload, times, catalog, roles, error texts and formats follow the language, reconciliation with the profile.
+- **Accounts:** the registration hands over to "check your mailbox", login before confirmation offers to resend, confirmation, forgot password and reset pages (valid, used, incomplete links, server password rules), the local mailbox (links point into this app whatever address it runs under), the moderation page, and the route guards (team only, team skips the onboarding, mail links stay open).
 - **Colors:** group colors reach the required contrast.
 
 The packages have their own tests: `validation` (18), `ui` (26), `api-client` (11), `signalr-client` (9), `i18n` (6).
 
-## End to end (42 tests, `apps/web/e2e`)
+## End to end (48 tests, `apps/web/e2e`)
 
 Every run starts a fresh database, the API and the web app by itself.
 
 | Spec | Checked |
 |---|---|
-| `auth`, `onboarding` | Registration, login, logout, expired session, onboarding up to the waiting state, keyboard use |
+| `auth`, `onboarding` | Registration with confirmation through the local mailbox, login, logout, expired session, onboarding up to the waiting state, keyboard use |
+| `account` | Register, open the local mailbox, confirm, log in; login before confirmation and resend; used links; forgot password, reset, old password refused, link works once; the moderation team decides a report against a group admin; axe on the new pages in both languages |
 | `matching`, `matching-settings` | Placement into a group without a reload, changing interests and preferences later |
 | `groups`, `groups-manage`, `groups-refill` | Group, roles, refilling small groups, leaving |
 | `blocking`, `moderation`, `message-report` | Blocking, reporting, moderation decisions |

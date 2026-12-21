@@ -27,6 +27,23 @@ public class ModerationController(IModerationService moderation) : ControllerBas
         return result.IsSuccess ? NoContent() : result.Error!.ToActionResult();
     }
 
+    /// <summary>Meldungen gegen Gruppen-Admins für das Moderationsteam der App. Für alle anderen 404.</summary>
+    [HttpGet("moderation/app-reports")]
+    public async Task<ActionResult<IReadOnlyList<AppReportDto>>> AppReports(CancellationToken ct)
+    {
+        var result = await moderation.ListAppReportsAsync(this.GetUserId(), ct);
+        return result.IsSuccess ? Ok(result.Value) : result.Error!.ToActionResult();
+    }
+
+    /// <summary>Entscheidet eine eskalierte Meldung als App-Moderation.</summary>
+    [HttpPost("moderation/app-reports/{reportId:guid}/decision")]
+    public async Task<IActionResult> DecideApp(Guid reportId, DecideReportRequest request, CancellationToken ct)
+    {
+        var decision = Enum.Parse<ModerationDecision>(request.Action);
+        var result = await moderation.DecideAppAsync(this.GetUserId(), reportId, decision, request.Note, ct);
+        return result.IsSuccess ? NoContent() : result.Error!.ToActionResult();
+    }
+
     /// <summary>Ungelesene Moderationshinweise für den angemeldeten Nutzer. Ohne Melder, Text und interne Notiz.</summary>
     [HttpGet("notices")]
     public async Task<IReadOnlyList<ModerationNoticeDto>> Notices(CancellationToken ct) =>

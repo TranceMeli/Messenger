@@ -132,6 +132,8 @@ public static class ServerTexts
         ["E-Mail oder Passwort ist falsch."] = "Email or password is incorrect.",
         ["Die Sitzung ist ungültig oder abgelaufen. Bitte melde dich neu an."] = "The session is invalid or has expired. Please log in again.",
         ["Diese E-Mail-Adresse ist bereits registriert."] = "This email address is already registered.",
+        ["Der Link ist ungültig oder abgelaufen. Fordere bitte einen neuen an."] = "The link is invalid or has expired. Please request a new one.",
+        ["Bitte bestätige zuerst deine E-Mail-Adresse. Den Link findest du in deinem Postfach."] = "Please confirm your email address first. You will find the link in your mailbox.",
         ["Die Registrierung ist nicht möglich."] = "Registration is not possible.",
         ["Zu viele Fehlversuche. Das Konto ist vorübergehend gesperrt. Bitte versuche es später erneut."] = "Too many failed attempts. The account is temporarily locked. Please try again later.",
         ["Das Passwort braucht mindestens einen Kleinbuchstaben."] = "The password needs at least one lowercase letter.",

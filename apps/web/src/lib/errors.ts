@@ -6,6 +6,8 @@ export interface FormError {
   message: string
   /** Meldungen pro Feld (Schlüssel wie im Formular, z. B. "email"). */
   fields: Record<string, string>
+  /** Maschinenlesbarer Fehlercode des Servers (z. B. "EmailNotConfirmed"), wenn es einen gibt. */
+  code?: string
 }
 
 /** Macht aus einem API-Fehler verständliche Meldungen für Formulare, in der gewählten Sprache. */
@@ -20,5 +22,5 @@ export function toFormError(error: unknown): FormError {
   if (problem.status === 429) message = t('error.tooMany')
   if (problem.status && problem.status >= 500) message = t('error.server')
 
-  return { message, fields }
+  return { message, fields, code: problem.code }
 }

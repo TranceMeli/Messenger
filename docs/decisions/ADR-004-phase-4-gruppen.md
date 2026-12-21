@@ -76,7 +76,7 @@ Gruppendetail mit Mitgliederliste, Melden-Dialog, Blockieren, Moderationsansicht
   - Moderatoren und Admins sehen die Meldungen ihrer Gruppe und verwarnen, entfernen oder weisen ab. Rang und Befangenheit werden serverseitig geprüft.
   - Entfernte Personen verlieren den Zugang und bekommen die Gruppe nie wieder zugeordnet. Verwarnung und Entfernung erscheinen als Hinweis ohne Melder, Text und interne Notiz.
   - Jede Entscheidung steht in `ModerationActions` und im Log.
-  - Bekannte Grenze: Meldungen gegen einen Admin kann ein Moderator nur abweisen. Dafür bräuchte es das spätere App-weite Team.
+  - Bekannte Grenze: Meldungen gegen einen Admin kann ein Moderator nur abweisen. Dafür gibt es seit [ADR-010](ADR-010-konten-ohne-mailserver-und-app-moderation.md) das App-weite Moderationsteam.
 
 ### Schritt 7: Abschluss
 Browser-Tests für den gesamten Ablauf (Austritt, Melden, Entscheidung, Hinweis), Dokumentation und UML.

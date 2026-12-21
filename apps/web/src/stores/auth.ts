@@ -60,7 +60,15 @@ export const useAuthStore = defineStore('auth', () => {
     applyAuth(auth)
   }
 
-  async function register(displayName: string, email: string, password: string) {
+  /**
+   * Legt das Konto an. Mit Bestätigungspflicht (Vorgabe) gibt es noch keine Sitzung: Die Antwort ist `pending`, und
+   * die Bestätigungsmail liegt im Postfach. Sonst ist man sofort angemeldet.
+   */
+  async function register(
+    displayName: string,
+    email: string,
+    password: string,
+  ): Promise<{ pending: true; email: string } | { pending: false }> {
     const auth = await api.auth.register({
       displayName: displayName.trim(),
       email: email.trim(),
@@ -69,7 +77,9 @@ export const useAuthStore = defineStore('auth', () => {
       deviceIdentifier: getDeviceIdentifier(),
       deviceName: getDeviceName(),
     })
+    if ('confirmationRequired' in auth) return { pending: true, email: auth.email }
     applyAuth(auth)
+    return { pending: false }
   }
 
   async function logout() {

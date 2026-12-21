@@ -16,6 +16,7 @@ public static class ErrorMapping
             ErrorCode.NotFound => StatusCodes.Status404NotFound,
             ErrorCode.Conflict => StatusCodes.Status409Conflict,
             ErrorCode.LockedOut => StatusCodes.Status423Locked,
+            ErrorCode.EmailNotConfirmed => StatusCodes.Status403Forbidden,
             _ => StatusCodes.Status400BadRequest,
         };
 

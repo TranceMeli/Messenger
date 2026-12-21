@@ -31,6 +31,7 @@ const SAME_IN_BOTH = new Set<string>([
   'onboarding.optional',
   'mset.title',
   'prefs.intensity.Normal',
+  'nav.moderation',
 ])
 
 describe('Texte in Deutsch und Englisch', () => {

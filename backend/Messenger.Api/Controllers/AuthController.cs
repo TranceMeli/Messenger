@@ -15,10 +15,61 @@ public class AuthController(IAuthService auth, IOptions<AuthCookieOptions> cooki
 {
     private readonly AuthCookieOptions _cookie = cookieOptions.Value;
 
+    /// <summary>
+    /// Legt das Konto an. Verlangt die Anwendung die Bestätigung der E-Mail-Adresse (Vorgabe), kommt <c>202</c> ohne
+    /// Sitzung zurück und die Bestätigungsmail liegt im Postfach. Sonst wie bisher <c>200</c> mit Sitzung.
+    /// </summary>
     [HttpPost("register")]
     [EnableRateLimiting("auth")]
-    public async Task<ActionResult<AuthResponse>> Register(RegisterRequest request, CancellationToken ct) =>
-        Respond(await auth.RegisterAsync(request, ct));
+    public async Task<ActionResult> Register(RegisterRequest request, CancellationToken ct)
+    {
+        var result = await auth.RegisterAsync(request, ct);
+        if (!result.IsSuccess)
+        {
+            return result.Error!.ToActionResult();
+        }
+
+        if (result.Value.ConfirmationRequired)
+        {
+            Response.Headers.CacheControl = "no-store";
+            return Accepted(new RegistrationPendingResponse(true, result.Value.Email));
+        }
+
+        var response = Respond(Result<AuthResult>.Success(result.Value.Auth!));
+        return response.Result ?? Ok(response.Value);
+    }
+
+    [HttpPost("confirm-email")]
+    [EnableRateLimiting("auth")]
+    public async Task<IActionResult> ConfirmEmail(ConfirmEmailRequest request, CancellationToken ct)
+    {
+        var result = await auth.ConfirmEmailAsync(request.UserId, request.Token, ct);
+        return result.IsSuccess ? NoContent() : result.Error!.ToActionResult();
+    }
+
+    [HttpPost("resend-confirmation")]
+    [EnableRateLimiting("auth")]
+    public async Task<IActionResult> ResendConfirmation(ResendConfirmationRequest request, CancellationToken ct)
+    {
+        await auth.ResendConfirmationAsync(request.Email, ct);
+        return NoContent();
+    }
+
+    [HttpPost("forgot-password")]
+    [EnableRateLimiting("auth")]
+    public async Task<IActionResult> ForgotPassword(ForgotPasswordRequest request, CancellationToken ct)
+    {
+        await auth.ForgotPasswordAsync(request.Email, ct);
+        return NoContent();
+    }
+
+    [HttpPost("reset-password")]
+    [EnableRateLimiting("auth")]
+    public async Task<IActionResult> ResetPassword(ResetPasswordRequest request, CancellationToken ct)
+    {
+        var result = await auth.ResetPasswordAsync(request.UserId, request.Token, request.NewPassword, ct);
+        return result.IsSuccess ? NoContent() : result.Error!.ToActionResult();
+    }
 
     [HttpPost("login")]
     [EnableRateLimiting("auth")]

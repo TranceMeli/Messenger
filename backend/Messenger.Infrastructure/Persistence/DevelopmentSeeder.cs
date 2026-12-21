@@ -46,7 +46,8 @@ public sealed class DevelopmentSeeder(
             }
 
             var now = time.GetUtcNow().UtcDateTime;
-            var user = new ApplicationUser { UserName = account.Email, Email = account.Email, CreatedAt = now };
+            // Testkonten sind bestätigt: Sie sollen sich sofort anmelden lassen, ohne ins lokale Postfach zu müssen.
+            var user = new ApplicationUser { UserName = account.Email, Email = account.Email, CreatedAt = now, EmailConfirmed = true };
             var result = await users.CreateAsync(user, account.Password);
             if (!result.Succeeded)
             {

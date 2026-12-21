@@ -26,8 +26,22 @@ public class ApiFactory : WebApplicationFactory<Program>
 
     private readonly int _authPermitLimit;
 
-    protected ApiFactory(int authPermitLimit)
+    /// <summary>Konto-Einstellungen der Tests. Vorgabe: ohne Bestätigungspflicht (so bleiben alle Tests einfach), lokales Postfach an.</summary>
+    public sealed record AccountSettings(bool RequireConfirmation = false, bool Mailbox = true, string? Moderator = null);
+
+    private readonly AccountSettings _account;
+
+    protected ApiFactory(int authPermitLimit) : this(authPermitLimit, new AccountSettings())
     {
+    }
+
+    protected ApiFactory(AccountSettings account) : this(1000, account)
+    {
+    }
+
+    protected ApiFactory(int authPermitLimit, AccountSettings account)
+    {
+        _account = account;
         _authPermitLimit = authPermitLimit;
         _connectionString = TestDatabase.Create(out _databaseName);
         ApplyEnvironment();
@@ -53,6 +67,9 @@ public class ApiFactory : WebApplicationFactory<Program>
         Set("Auth__CookieSecure", "false");
         Set("Auth__AllowedOrigins__0", "http://localhost:5173");
         Set("RateLimiting__AuthPermitLimit", _authPermitLimit.ToString());
+        Set("Account__RequireEmailConfirmation", _account.RequireConfirmation ? "true" : "false");
+        Set("Account__LocalMailboxEnabled", _account.Mailbox ? "true" : "false");
+        Set("Account__AppModeratorEmails__0", _account.Moderator ?? "");
     }
 
     private static void Set(string key, string value) => Environment.SetEnvironmentVariable(key, value);
@@ -102,3 +119,6 @@ public class ApiFactory : WebApplicationFactory<Program>
 
 /// <summary>Variante mit sehr niedrigem Rate Limit für den Rate-Limiting-Test.</summary>
 public sealed class LimitedApiFactory() : ApiFactory(3);
+
+/// <summary>Eine Factory mit eigenen Konto-Einstellungen (nicht als Klassen-Fixture gedacht, sondern für einzelne Tests).</summary>
+public sealed class ConfiguredApiFactory(ApiFactory.AccountSettings account) : ApiFactory(account);

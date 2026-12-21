@@ -7,7 +7,7 @@ namespace Messenger.Tests.Infrastructure;
 
 public sealed record AuthBody(string AccessToken, int ExpiresIn, UserBody User, Guid DeviceId, string? RefreshToken);
 
-public sealed record UserBody(Guid Id, string Email, string DisplayName);
+public sealed record UserBody(Guid Id, string Email, string DisplayName, bool IsAppModerator = false);
 
 public static class TestClient
 {

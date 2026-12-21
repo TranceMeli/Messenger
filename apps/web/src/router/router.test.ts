@@ -148,3 +148,62 @@ describe('onboarding guard', () => {
     expect(router.currentRoute.value.name).toBe('profile')
   })
 })
+
+describe('app moderation route', () => {
+  const moderator = { ...session, user: { ...session.user, isAppModerator: true } }
+
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.clearAllMocks()
+    mocks.getMine.mockResolvedValue(profile(true))
+  })
+
+  it('keeps everyone but the moderation team away from the page', async () => {
+    mocks.refresh.mockResolvedValue(session)
+    const router = createAppRouter(createMemoryHistory())
+
+    await router.push('/moderation')
+
+    expect(router.currentRoute.value.name).toBe('home')
+  })
+
+  it('lets the team in', async () => {
+    mocks.refresh.mockResolvedValue(moderator)
+    const router = createAppRouter(createMemoryHistory())
+
+    await router.push('/moderation')
+
+    expect(router.currentRoute.value.name).toBe('app-moderation')
+  })
+
+  it('sends the team to its page instead of the onboarding, and everyone else to the onboarding', async () => {
+    mocks.getMine.mockResolvedValue(profile(false))
+
+    mocks.refresh.mockResolvedValue(moderator)
+    const team = createAppRouter(createMemoryHistory())
+    await team.push('/')
+    expect(team.currentRoute.value.name).toBe('app-moderation')
+
+    setActivePinia(createPinia())
+    mocks.refresh.mockResolvedValue(session)
+    const others = createAppRouter(createMemoryHistory())
+    await others.push('/')
+    expect(others.currentRoute.value.name).toBe('onboarding-interests')
+  })
+
+  it('keeps the mailbox and the mail links open without login', async () => {
+    mocks.refresh.mockResolvedValue(null)
+    const router = createAppRouter(createMemoryHistory())
+
+    for (const [path, name] of [
+      ['/dev/mailbox', 'dev-mailbox'],
+      ['/confirm-email?userId=u&token=t', 'confirm-email'],
+      ['/reset-password?userId=u&token=t', 'reset-password'],
+      ['/check-mail?email=a@b.de', 'check-mail'],
+      ['/forgot-password', 'forgot-password'],
+    ] as const) {
+      await router.push(path)
+      expect(router.currentRoute.value.name).toBe(name)
+    }
+  })
+})

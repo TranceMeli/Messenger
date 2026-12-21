@@ -15,6 +15,7 @@ import { account } from './messages/account'
 import { groups } from './messages/groups'
 import { groupDetail } from './messages/groupDetail'
 import { matching } from './messages/matching'
+import { accountFlow } from './messages/accountFlow'
 // <import>
 
 const de = {
@@ -30,6 +31,7 @@ const de = {
   ...groups.de,
   ...groupDetail.de,
   ...matching.de,
+  ...accountFlow.de,
   // <de>
 }
 const en = {
@@ -45,6 +47,7 @@ const en = {
   ...groups.en,
   ...groupDetail.en,
   ...matching.en,
+  ...accountFlow.en,
   // <en>
 }
 

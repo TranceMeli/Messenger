@@ -1,6 +1,8 @@
 using Messenger.Application.Auth;
 using Messenger.Application.Catalog;
 using Messenger.Application.Common;
+using Messenger.Application.Mail;
+using Messenger.Infrastructure.Mail;
 using Messenger.Application.Groups;
 using Messenger.Application.Matching;
 using Messenger.Application.Search;
@@ -65,7 +67,21 @@ public static class DependencyInjection
                 o.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
                 o.Lockout.AllowedForNewUsers = true;
             })
-            .AddEntityFrameworkStores<AppDbContext>();
+            .AddEntityFrameworkStores<AppDbContext>()
+            // Anbieter für Bestätigungs- und Reset-Links (E-Mail-Bestätigung, Passwort zurücksetzen, ADR-010).
+            .AddDefaultTokenProviders()
+            .AddTokenProvider<ResetPasswordTokenProvider>(ResetPasswordTokenProvider.ProviderName);
+
+        services.Configure<AccountOptions>(configuration.GetSection(AccountOptions.SectionName));
+        var account = configuration.GetSection(AccountOptions.SectionName).Get<AccountOptions>() ?? new AccountOptions();
+        services.Configure<DataProtectionTokenProviderOptions>(o => o.TokenLifespan = TimeSpan.FromHours(account.ConfirmationTokenHours));
+        services.Configure<ResetPasswordTokenProviderOptions>(o =>
+        {
+            o.Name = ResetPasswordTokenProvider.ProviderName;
+            o.TokenLifespan = TimeSpan.FromMinutes(account.ResetTokenMinutes);
+        });
+        services.Configure<IdentityOptions>(o => o.Tokens.PasswordResetTokenProvider = ResetPasswordTokenProvider.ProviderName);
+        services.AddScoped<IEmailSender, LocalEmailSender>();
 
         services.AddSingleton<TimeProvider>(new MicrosecondTimeProvider());
         services.AddScoped<ITokenService, TokenService>();

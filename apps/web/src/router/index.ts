@@ -9,6 +9,8 @@ declare module 'vue-router' {
     guestOnly?: boolean
     /** Teil des Onboardings: ohne Hauptnavigation, auch für Nutzer mit abgeschlossenem Onboarding erreichbar. */
     onboarding?: boolean
+    /** Nur für das Moderationsteam der App (ADR-010). Gilt ohne abgeschlossenes Onboarding. */
+    appModerator?: boolean
     /** Nutzt die ganze Fensterhöhe und -breite (Chat). */
     fullBleed?: boolean
     title?: MessageKey
@@ -109,6 +111,43 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
         component: () => import('@/views/RegisterView.vue'),
         meta: { guestOnly: true, title: 'title.register' },
       },
+      {
+        path: '/check-mail',
+        name: 'check-mail',
+        component: () => import('@/views/CheckMailView.vue'),
+        meta: { title: 'title.checkMail' },
+      },
+      {
+        path: '/confirm-email',
+        name: 'confirm-email',
+        component: () => import('@/views/ConfirmEmailView.vue'),
+        meta: { title: 'title.confirmEmail' },
+      },
+      {
+        path: '/forgot-password',
+        name: 'forgot-password',
+        component: () => import('@/views/ForgotPasswordView.vue'),
+        meta: { guestOnly: true, title: 'title.forgotPassword' },
+      },
+      {
+        path: '/reset-password',
+        name: 'reset-password',
+        component: () => import('@/views/ResetPasswordView.vue'),
+        meta: { title: 'title.resetPassword' },
+      },
+      {
+        // Das lokale Postfach der Entwicklung (ADR-010). Ohne Anmeldung, denn man braucht es vor der ersten Anmeldung.
+        path: '/dev/mailbox',
+        name: 'dev-mailbox',
+        component: () => import('@/views/DevMailboxView.vue'),
+        meta: { title: 'title.mailbox' },
+      },
+      {
+        path: '/moderation',
+        name: 'app-moderation',
+        component: () => import('@/views/AppModerationView.vue'),
+        meta: { requiresAuth: true, appModerator: true, title: 'title.appModeration' },
+      },
       { path: '/:pathMatch(.*)*', redirect: '/' },
     ],
   })
@@ -124,6 +163,10 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
       return { name: 'home' }
     }
 
+    if (to.meta.appModerator && !auth.user?.isAppModerator) {
+      return { name: 'home' }
+    }
+
     if (to.meta.requiresAuth && auth.isAuthenticated) {
       const matching = useMatchingStore()
       try {
@@ -134,8 +177,11 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
       }
       // Wer das Onboarding noch nicht abgeschlossen hat, wird dorthin geführt. Umgekehrt bleibt es für
       // Fortgeschrittene erreichbar, damit Interessen später angepasst werden können.
-      if (!matching.onboardingCompleted && !to.meta.onboarding) {
-        return { name: 'onboarding-interests' }
+      // Das Moderationsteam kommt auch ohne Onboarding zu seiner Seite (und wird dorthin geführt, statt ins Onboarding).
+      if (!matching.onboardingCompleted && !to.meta.onboarding && !to.meta.appModerator) {
+        return auth.user?.isAppModerator
+          ? { name: 'app-moderation' }
+          : { name: 'onboarding-interests' }
       }
     }
     return true

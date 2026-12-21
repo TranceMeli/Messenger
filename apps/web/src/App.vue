@@ -125,6 +125,14 @@ const navLink =
           <RouterLink to="/devices" :class="navLink" active-class="!bg-primary-soft !text-fg">{{
             t('nav.devices')
           }}</RouterLink>
+          <RouterLink
+            v-if="auth.user?.isAppModerator"
+            to="/moderation"
+            :class="navLink"
+            active-class="!bg-primary-soft !text-fg"
+            data-testid="nav-moderation"
+            >{{ t('nav.moderation') }}</RouterLink
+          >
         </nav>
 
         <div class="ml-auto flex items-center gap-2">

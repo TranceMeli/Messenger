@@ -18,6 +18,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<UserSettings> UserSettings => Set<UserSettings>();
     public DbSet<PushSubscription> PushSubscriptions => Set<PushSubscription>();
+    public DbSet<LocalMail> LocalMails => Set<LocalMail>();
 
     // Matching
     public DbSet<InterestCategory> InterestCategories => Set<InterestCategory>();

@@ -9,4 +9,5 @@ public enum ErrorCode
     NotFound,
     Conflict,
     LockedOut,
+    EmailNotConfirmed,
 }

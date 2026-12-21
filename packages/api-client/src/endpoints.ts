@@ -31,14 +31,28 @@ import type {
   UserSettings,
   ReportReason,
   UpdateProfileRequest,
+  RegistrationPending,
+  LocalMail,
+  AppReport,
 } from '@weeoo/models'
 import { CSRF_HEADER } from './client'
 
 export function createApi(http: AxiosInstance) {
   return {
     auth: {
+      /** Mit Bestätigungspflicht kommt `RegistrationPending` (noch keine Sitzung), sonst die Sitzung. */
       register: (body: RegisterRequest) =>
-        http.post<AuthResponse>('/api/auth/register', body).then((r) => r.data),
+        http
+          .post<AuthResponse | RegistrationPending>('/api/auth/register', body)
+          .then((r) => r.data),
+      confirmEmail: (userId: string, token: string) =>
+        http.post('/api/auth/confirm-email', { userId, token }).then(() => undefined),
+      resendConfirmation: (email: string) =>
+        http.post('/api/auth/resend-confirmation', { email }).then(() => undefined),
+      forgotPassword: (email: string) =>
+        http.post('/api/auth/forgot-password', { email }).then(() => undefined),
+      resetPassword: (userId: string, token: string, newPassword: string) =>
+        http.post('/api/auth/reset-password', { userId, token, newPassword }).then(() => undefined),
       login: (body: LoginRequest) =>
         http.post<AuthResponse>('/api/auth/login', body).then((r) => r.data),
       logout: () => http.post('/api/auth/logout', {}, { headers: { [CSRF_HEADER]: '1' } }),
@@ -204,7 +218,20 @@ export function createApi(http: AxiosInstance) {
       block: (userId: string) => http.put(`/api/blocks/${userId}`).then(() => undefined),
       unblock: (userId: string) => http.delete(`/api/blocks/${userId}`).then(() => undefined),
     },
+    /** Das lokale Postfach der Entwicklung. Auf dem Server nur erreichbar, wenn er es ausdrücklich einschaltet. */
+    devMailbox: {
+      list: (to?: string) =>
+        http
+          .get<LocalMail[]>('/api/dev/mailbox', { params: to ? { to } : undefined })
+          .then((r) => r.data),
+      clear: () => http.delete('/api/dev/mailbox').then(() => undefined),
+    },
     moderation: {
+      appReports: () => http.get<AppReport[]>('/api/moderation/app-reports').then((r) => r.data),
+      decideApp: (reportId: string, action: ModerationDecision, note: string | null) =>
+        http
+          .post(`/api/moderation/app-reports/${reportId}/decision`, { action, note })
+          .then(() => undefined),
       reports: (groupId: string) =>
         http.get<ModerationReport[]>(`/api/groups/${groupId}/reports`).then((r) => r.data),
       decide: (

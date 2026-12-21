@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { createWaitingAccount, password, retireUser, uniqueEmail } from './helpers'
+import { createWaitingAccount, password, registerViaApi, retireUser, uniqueEmail } from './helpers'
 
 // Eigene Interessen, damit der Matching-Pool dieses Tests unter sich bleibt.
 const INTEREST_IDS = [2, 4, 5]
@@ -11,7 +11,8 @@ test('Admin sieht Mitglieder, ändert die Gruppeninfo und ernennt einen Moderato
   // Wer zuerst wartet, wird Admin. Deshalb entsteht die getestete Person zuerst, meldet sich aber über die Oberfläche an.
   const verwalten = await createWaitingAccount(request, 'Verwalten-Test', INTEREST_IDS)
   const helpers = []
-  for (const number of [1, 2, 3]) helpers.push(await createWaitingAccount(request, `team${number}`, INTEREST_IDS))
+  for (const number of [1, 2, 3])
+    helpers.push(await createWaitingAccount(request, `team${number}`, INTEREST_IDS))
   await page.goto('/login')
   await page.getByLabel('E-Mail').fill(verwalten.email)
   await page.getByLabel('Passwort').fill(password)
@@ -64,10 +65,7 @@ test('Admin sieht Mitglieder, ändert die Gruppeninfo und ernennt einen Moderato
   // Wer die Gruppe nicht kennt, sieht keinen Hinweis auf ihre Existenz.
   // Die Person schließt das Onboarding nicht ab, damit sie in keinem Matching-Pool landet und andere Tests nicht stört.
   const email = uniqueEmail('fremd')
-  const registered = await request.post('/api/auth/register', {
-    data: { email, password, displayName: 'Fremd', platform: 'Web', deviceIdentifier: `e2e-${email}`, deviceName: 'E2E' },
-  })
-  const { accessToken } = (await registered.json()) as { accessToken: string }
+  const accessToken = await registerViaApi(request, email, 'Fremd')
   const stranger = { Authorization: `Bearer ${accessToken}` }
   expect((await request.get(`/api/groups/${group!.id}`, { headers: stranger })).status()).toBe(404)
 

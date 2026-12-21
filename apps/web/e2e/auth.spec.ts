@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { finishOnboarding } from './helpers'
+import { confirmByMail, finishOnboarding } from './helpers'
 
 const password = 'Sup3rGeheim-Passwort'
 const email = `e2e-${Date.now()}@example.test`
@@ -7,12 +7,12 @@ const email = `e2e-${Date.now()}@example.test`
 test.describe.configure({ mode: 'serial' })
 
 /** Jeder Test bekommt einen frischen Browser-Kontext, daher melden wir uns pro Test an. */
-async function signIn(page: Page) {
+async function signIn(page: Page, heading: RegExp = /Hallo /) {
   await page.goto('/login')
   await page.getByLabel('E-Mail').fill(email)
   await page.getByLabel('Passwort').fill(password)
   await page.getByRole('button', { name: 'Anmelden' }).click()
-  await expect(page.getByRole('heading', { name: /Hallo / })).toBeVisible()
+  await expect(page.getByRole('heading', { name: heading })).toBeVisible()
 }
 
 test('Registrierung führt durch das Onboarding zur Startseite', async ({ page }) => {
@@ -24,6 +24,11 @@ test('Registrierung führt durch das Onboarding zur Startseite', async ({ page }
   await page.getByLabel('E-Mail').fill(email)
   await page.getByLabel('Passwort').fill(password)
   await page.getByRole('button', { name: 'Konto erstellen' }).click()
+
+  // Ohne Mailserver liegt die Bestätigungsmail im lokalen Postfach (ADR-010). Erst danach ist die Anmeldung möglich.
+  await expect(page.getByRole('heading', { name: 'Schau in dein Postfach' })).toBeVisible()
+  await confirmByMail(page.request, email)
+  await signIn(page, /Was begeistert dich/)
 
   await finishOnboarding(page)
   await expect(page.getByRole('heading', { name: /Hallo Testperson/ })).toBeVisible()

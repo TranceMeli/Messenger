@@ -25,7 +25,12 @@ async function submit() {
   try {
     // Die Sprache, in der man sich registriert, gilt ab jetzt als gewählt und kommt ins Profil.
     setLocale(locale.value)
-    await auth.register(form.displayName, form.email, form.password)
+    const result = await auth.register(form.displayName, form.email, form.password)
+    // Mit Bestätigungspflicht (Vorgabe) gibt es noch keine Sitzung: Erst die Mail im Postfach bestätigen.
+    if (result.pending) {
+      await router.replace({ name: 'check-mail', query: { email: result.email } })
+      return
+    }
     await router.replace('/')
   } catch (error) {
     const result = toFormError(error)

@@ -1,6 +1,13 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
-import { createWaitingAccount, password, retireUser, signInAs, uniqueEmail } from './helpers'
+import {
+  confirmByMail,
+  createWaitingAccount,
+  password,
+  retireUser,
+  signInAs,
+  uniqueEmail,
+} from './helpers'
 
 // Sprachumschaltung (ADR-009): Deutsch und English, im Kopf der Seite und in den Einstellungen, gemerkt im Browser und
 // im Profil, damit sie über Geräte hinweg gleich bleibt.
@@ -83,6 +90,14 @@ test('Sprache: Wer sich auf Englisch registriert, bleibt auf Englisch (Oberfläc
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Password').fill(password)
   await page.getByRole('button', { name: 'Create account' }).click()
+
+  // Die Seite „Postfach prüfen“ und die Mail im lokalen Postfach sind englisch.
+  await expect(page.getByRole('heading', { name: 'Check your mailbox' })).toBeVisible()
+  await confirmByMail(page.request, email)
+  await page.goto('/login')
+  await page.getByLabel('Email').fill(email)
+  await page.getByLabel('Password').fill(password)
+  await page.getByRole('button', { name: 'Log in' }).click()
 
   // Onboarding mit übersetztem Katalog.
   await expect(page.getByRole('heading', { name: 'What excites you?' })).toBeVisible()

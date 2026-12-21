@@ -6,13 +6,64 @@ export function uniqueEmail(prefix: string) {
   return `${prefix}-${Date.now()}-${Math.floor(Math.random() * 1000)}@example.test`
 }
 
-/** Registriert einen neuen Nutzer über die Oberfläche. Danach steht der Nutzer im Onboarding. */
+/** Die Parameter des Links in einer Konto-Mail (Bestätigung oder Zurücksetzen) aus dem lokalen Postfach. */
+export async function mailLink(
+  request: APIRequestContext,
+  email: string,
+  kind: 'ConfirmEmail' | 'ResetPassword' = 'ConfirmEmail',
+) {
+  const res = await request.get('/api/dev/mailbox', { params: { to: email } })
+  expect(res.ok()).toBe(true)
+  const mails = (await res.json()) as { kind: string; body: string }[]
+  const mail = mails.find((m) => m.kind === kind)
+  expect(mail, `Keine ${kind}-Mail für ${email}`).toBeTruthy()
+  const match = /[?&]userId=([0-9a-fA-F-]{36})&token=([A-Za-z0-9_-]+)/.exec(mail!.body)
+  expect(match).toBeTruthy()
+  return { userId: match![1]!, token: match![2]! }
+}
+
+/** Bestätigt die Adresse eines Kontos über den Link aus dem lokalen Postfach (es gibt keinen Mailserver). */
+export async function confirmByMail(request: APIRequestContext, email: string) {
+  const link = await mailLink(request, email, 'ConfirmEmail')
+  expect((await request.post('/api/auth/confirm-email', { data: link })).ok()).toBe(true)
+}
+
+/** Legt ein Konto über die API an, bestätigt die Adresse und meldet es an. Gibt den Access Token zurück. */
+export async function registerViaApi(
+  request: APIRequestContext,
+  email: string,
+  displayName: string,
+  pass = password,
+) {
+  const data = {
+    email,
+    password: pass,
+    displayName,
+    platform: 'Web',
+    deviceIdentifier: `e2e-${email}`,
+    deviceName: 'E2E',
+  }
+  const registered = await request.post('/api/auth/register', { data })
+  expect(registered.status()).toBe(202)
+  await confirmByMail(request, email)
+  const login = await request.post('/api/auth/login', { data })
+  expect(login.ok()).toBe(true)
+  return ((await login.json()) as { accessToken: string }).accessToken
+}
+
+/** Registriert einen neuen Nutzer über die Oberfläche, bestätigt die Adresse im lokalen Postfach und meldet ihn an. Danach steht er im Onboarding. */
 export async function register(page: Page, email: string, displayName = 'Testperson') {
   await page.goto('/register')
   await page.getByLabel('Anzeigename').fill(displayName)
   await page.getByLabel('E-Mail').fill(email)
   await page.getByLabel('Passwort').fill(password)
   await page.getByRole('button', { name: 'Konto erstellen' }).click()
+  await expect(page.getByRole('heading', { name: 'Schau in dein Postfach' })).toBeVisible()
+  await confirmByMail(page.request, email)
+  await page.goto('/login')
+  await page.getByLabel('E-Mail').fill(email)
+  await page.getByLabel('Passwort').fill(password)
+  await page.getByRole('button', { name: 'Anmelden' }).click()
 }
 
 /** Wählt im ersten Onboarding-Schritt die genannten Interessen. */
@@ -42,20 +93,11 @@ export async function createWaitingAccount(
   interestIds: number[],
 ) {
   const email = uniqueEmail(prefix)
-  const registered = await request.post('/api/auth/register', {
-    data: {
-      email,
-      password,
-      displayName: prefix,
-      platform: 'Web',
-      deviceIdentifier: `e2e-${email}`,
-      deviceName: 'E2E',
-    },
-  })
-  expect(registered.ok()).toBe(true)
-  const { accessToken } = (await registered.json()) as { accessToken: string }
+  const accessToken = await registerViaApi(request, email, prefix)
   const headers = { Authorization: `Bearer ${accessToken}` }
-  expect((await request.put('/api/matching/me/interests', { data: { interestIds }, headers })).ok()).toBe(true)
+  expect(
+    (await request.put('/api/matching/me/interests', { data: { interestIds }, headers })).ok(),
+  ).toBe(true)
   expect((await request.post('/api/matching/me/onboarding/complete', { headers })).ok()).toBe(true)
   return { email, headers }
 }
@@ -78,7 +120,9 @@ export async function retireUser(request: APIRequestContext, headers: Record<str
     headers,
     data: { ...profile.preferences, allowAssignments: false },
   })
-  const groups = (await (await request.get('/api/groups/mine', { headers })).json()) as { id: string }[]
+  const groups = (await (await request.get('/api/groups/mine', { headers })).json()) as {
+    id: string
+  }[]
   for (const group of groups) await request.post(`/api/groups/${group.id}/leave`, { headers })
 }
 

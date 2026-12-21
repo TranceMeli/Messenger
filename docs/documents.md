@@ -17,7 +17,7 @@ WeeOo ist ein Community-Messenger, der Menschen anhand ihrer Interessen und Ziel
 - **Was es nicht leistet:**
   - Nachrichten sind **nicht Ende-zu-Ende-verschlüsselt** (Ziel für Phase 10). Der Server kann sie lesen.
   - Es gibt noch keine Desktop-App (Phase 7), keine Mobile-App (Phase 8) und keine Synchronisierung mit Offline-Betrieb (Phase 9).
-  - Es gibt kein App-weites Moderationsteam. Meldungen gegen Admins einer Gruppe kann niemand entscheiden.
+  - Das Moderationsteam der App (ADR-010) ist nur eine Liste von Adressen in der Konfiguration, ohne Oberfläche zur Verwaltung. Es entscheidet Meldungen gegen Gruppen-Admins, sonst nichts.
   - Kein Virenscan für Anhänge. Dokumente werden deshalb heruntergeladen und nie im Browser ausgeführt.
   - Die Docker-Dateien sind **noch nicht getestet**.
 
@@ -30,7 +30,7 @@ Die Dokumentation orientiert sich am [Diátaxis-Modell](https://diataxis.fr/). B
 | Tutorials | Lernen durch ein geführtes Projekt | Noch nicht vorhanden. Als Einstieg dient der [Schnellstart](#schnellstart) |
 | How-to-Guides | Ein konkretes Ziel erreichen | Abschnitte [Betrieb](#betrieb), [Entwicklung](#entwicklung) und [Fehlerbehebung](#fehlerbehebung) in diesem Dokument |
 | Referenz | Präzise technische Informationen nachschlagen | [Chat und Nachrichten](architecture/messaging.md), [Gruppenrechte](architecture/group-permissions.md), [Blockieren und Melden](architecture/blocking-and-reporting.md), [UML-Diagramme](architecture/uml-diagramme.md), [API-Referenz](#api-referenz) |
-| Erklärungen | Zusammenhänge und Design verstehen | [Architekturentscheidungen (ADR 001 bis 009)](#architekturentscheidungen), [Matching-Engine](matching/matching-engine.md) |
+| Erklärungen | Zusammenhänge und Design verstehen | [Architekturentscheidungen (ADR 001 bis 010)](#architekturentscheidungen), [Matching-Engine](matching/matching-engine.md) |
 
 Tutorials und How-to-Guides richten sich an Handlungen, Referenz und Erklärungen an Wissen. Diese Trennung verhindert, dass Lernmaterial, Aufgabenanleitungen und API-Details vermischt werden.
 
@@ -149,6 +149,7 @@ Weitere Abläufe stehen in [Chat und Nachrichten](architecture/messaging.md) und
 | [ADR-007](decisions/ADR-007-phase-6-chat-funktionen.md) | Phase 6: Bearbeiten, Reaktionen, Medien, Archiv, Suche, Push |
 | [ADR-008](decisions/ADR-008-postgresql.md) | Wechsel der Datenbank auf PostgreSQL |
 | [ADR-009](decisions/ADR-009-sprachumschaltung.md) | Sprachumschaltung Deutsch und English |
+| [ADR-010](decisions/ADR-010-konten-ohne-mailserver-und-app-moderation.md) | Konten ohne Mailserver, App-Moderation |
 
 ## Konfiguration
 
@@ -162,6 +163,11 @@ Einstellungen stehen in `appsettings.json` und `appsettings.Development.json` od
 | `ConnectionStrings__Postgres` | Ja | – | PostgreSQL-Verbindung, zum Beispiel `Host=localhost;Database=weeoo;Username=postgres;Password=…`. Lokal als Benutzergeheimnis, im Betrieb als Umgebungsvariable |
 | `Database__MigrateOnStartup` | Nein | `false` | Migrationen beim Start anwenden (Entwicklung und Docker `true`) |
 | `Seed__Enabled` | Nein | `false` | Testkonten anlegen (nur in `Development`) |
+| `Account__RequireEmailConfirmation` | Nein | `true` | Anmelden verlangt eine bestätigte E-Mail-Adresse (ADR-010) |
+| `Account__LocalMailboxEnabled` | Nein | `false` | Lokales Postfach `/api/dev/mailbox` (es gibt keinen Mailserver). Nur Entwicklung, nie in Produktion. In `Development` an |
+| `Account__PublicUrl` | Nein | `http://localhost:5173` | Adresse der Web-App, auf die die Links in den Mails zeigen |
+| `Account__ConfirmationTokenHours`, `Account__ResetTokenMinutes` | Nein | `24`, `60` | Gültigkeit der Links für Bestätigung und Zurücksetzen |
+| `Account__AppModeratorEmails__0` … | Nein | – | Adressen des Moderationsteams der App. Wer sich bestätigt mit einer davon anmeldet, bekommt die Rolle |
 | `Matching__JobEnabled` | Nein | `true` | Matching-Hintergrundjob an oder aus |
 | `Matching__RunIntervalSeconds` | Nein | `60` | Abstand zwischen zwei Matching-Läufen (Entwicklung: 15) |
 | `Matching__MinGroupSize` | Nein | `4` | Ab so vielen passenden Nutzern entsteht eine neue Gruppe |
@@ -290,7 +296,10 @@ Alle Endpunkte außer `register`, `login`, `refresh`, `health` und `version` ver
 
 | Bereich | Endpunkt | Zweck |
 |---|---|---|
-| Anmeldung | `POST /api/auth/register`, `login`, `refresh`, `logout` | Konto, Sitzung, Token-Rotation (Cookie-Pfad `/api/auth`) |
+| Anmeldung | `POST /api/auth/register`, `login`, `refresh`, `logout` | Konto, Sitzung, Token-Rotation (Cookie-Pfad `/api/auth`). `register` antwortet mit Bestätigungspflicht `202` ohne Sitzung |
+| Konto-Mails | `POST /api/auth/confirm-email`, `resend-confirmation`, `forgot-password`, `reset-password` | Adresse bestätigen, Passwort vergessen und zurücksetzen. Antworten sind für bekannte und unbekannte Adressen gleich (ADR-010) |
+| Lokales Postfach | `GET/DELETE /api/dev/mailbox` | Alle „verschickten“ Mails, nur wenn eingeschaltet, sonst 404 |
+| App-Moderation | `GET /api/moderation/app-reports`, `POST …/{id}/decision` | Meldungen gegen Gruppen-Admins, nur für das Moderationsteam, sonst 404 |
 | Geräte | `GET /api/devices`, `DELETE /api/devices/{id}`, `POST /api/devices/revoke-others` | Eigene Geräte ansehen und abmelden |
 | Profil | `GET/PUT /api/profile/me` | Profil lesen und ändern |
 | Kataloge | `GET /api/catalog/interests`, `goals` | Auswahl für das Matching |
@@ -473,7 +482,7 @@ Kurzfassung des Sicherheitskonzepts:
 - **Zugriff:** Rechte hängen an Rollen in der zentralen [Rechtematrix](architecture/group-permissions.md) und werden serverseitig geprüft. Wer eine Gruppe verlässt oder entfernt wird, verliert sofort den Zugriff auf deren Chat, auch in laufenden Verbindungen.
 - **Missbrauchsschutz:** Rate Limits pro Nutzer, Blockieren, Melden mit Kopie des Textes, Moderation mit Protokoll ([Blockieren und Melden](architecture/blocking-and-reporting.md)).
 - **Dateien:** Typ aus dem Inhalt, Größen- und Bildpunktgrenze, bereinigte Namen, Metadaten (Aufnahmeort) werden aus Bildern entfernt, Auslieferung mit `nosniff`, `Content-Security-Policy: sandbox` und nur mit Anmeldung.
-- **Bekannte Grenzen:** Keine Ende-zu-Ende-Verschlüsselung, kein Virenscan, kein App-weites Moderationsteam, SignalR nur auf einer Server-Instanz.
+- **Bekannte Grenzen:** Keine Ende-zu-Ende-Verschlüsselung, kein Virenscan, kein echter Mailversand (nur lokales Postfach), SignalR nur auf einer Server-Instanz.
 
 ## Weiterführende Links
 
@@ -484,5 +493,5 @@ Kurzfassung des Sicherheitskonzepts:
 - [UML-Diagramme](architecture/uml-diagramme.md): Datenmodell und Abläufe
 - [Abnahme Phase 6](abnahme-phase-6.md): Ergebnis der Gesamtprüfung mit Bildern und offenen Punkten
 - [Matching-Engine](matching/matching-engine.md)
-- [Architekturentscheidungen](decisions/ADR-007-phase-6-chat-funktionen.md): ADR-001 bis ADR-009 im Ordner `docs/decisions/`
+- [Architekturentscheidungen](decisions/ADR-007-phase-6-chat-funktionen.md): ADR-001 bis ADR-010 im Ordner `docs/decisions/`
 - [Screenshots](screenshots/): Seite „Matching“ in vier Varianten

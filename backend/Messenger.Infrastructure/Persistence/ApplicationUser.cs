@@ -9,4 +9,7 @@ namespace Messenger.Infrastructure.Persistence;
 public class ApplicationUser : IdentityUser<Guid>
 {
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+    /// <summary>Gehört zum Moderationsteam der ganzen App (ADR-010). Gesetzt wird es nur über die Konfiguration, nie durch Nutzer.</summary>
+    public bool IsAppModerator { get; set; }
 }

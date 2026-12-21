@@ -15,7 +15,8 @@ WeeOo is a community messenger that automatically places people in small, lastin
 ## Features
 
 - **Matching:** Automatic placement into groups by interests, goals and preferences, with understandable reasons ("Why am I here?").
-- **Groups:** Roles (member, moderator, admin), leaving, blocking, reporting and moderation. The server always enforces permissions.
+- **Groups:** Roles (member, moderator, admin), leaving, blocking, reporting and moderation. The server always enforces permissions. A moderation team for the whole app decides reports against group admins.
+- **Accounts without a mail server:** Email confirmation, "forgot password" and password reset work through a local mailbox at `/dev/mailbox` (there is no mail server, mails are stored and shown in development only).
 - **Real-time chat:** Group chats and private conversations, delivery and read status, typing indicator, edit and delete for everyone, replies with quotes, reactions, images and files, archive and pinning.
 - **Search** across chats, names and file names, with a jump to the message.
 - **Privacy:** Read receipts and typing indicator can be turned off. "Last online" only on opt-in and only to the day.
@@ -63,6 +64,12 @@ Developed and tested on Windows 11.
 On first start the API creates the tables and the test accounts.
 
 Optional, for notifications in the browser: `npm run push:keys` generates the keys and stores them as a user secret (the private key is never shown). Then restart the API.
+
+## Mails, confirmation and the moderation team
+
+WeeOo has no mail server. Registration needs a confirmed address, so the mail with the link lands in a **local mailbox**: after registering you land on a page that opens it, or go to http://localhost:5173/dev/mailbox. The same mailbox holds the "forgot password" links. It only exists in development (`Account:LocalMailboxEnabled`) and is a 404 everywhere else.
+
+The moderation team of the whole app is a list of email addresses in `Account:AppModeratorEmails`. In development `moderator@weeoo.test` is in it (a test account like the others). Whoever logs in with a confirmed address from the list gets a "Moderation" page with reports against group admins.
 
 ## Try test accounts and group formation
 
@@ -130,7 +137,7 @@ Most documents are written in German.
 - [Full documentation](docs/documents.md): architecture, configuration, API reference, operations, troubleshooting
 - [Chat and messages](docs/architecture/messaging.md), [matching engine](docs/matching/matching-engine.md), [group permissions](docs/architecture/group-permissions.md)
 - [UML diagrams](docs/architecture/uml-diagramme.md)
-- [Architecture decisions](docs/decisions/) (ADR-001 to ADR-009)
+- [Architecture decisions](docs/decisions/) (ADR-001 to ADR-010)
 - [Phase 6 acceptance](docs/abnahme-phase-6.md) with images and open points
 
 ## Contributing
@@ -149,6 +156,6 @@ Not decided yet. Until a `LICENSE` file is in the repository: all rights reserve
 
 - **Web only.** Desktop (Tauri), mobile (Capacitor) and syncing across devices are not built yet.
 - **Not end-to-end encrypted.** The server sees messages in plain text. Encryption is a long-term goal.
-- **Not production-ready.** HTTPS, backups, virus scanning for attachments and an app-wide moderation team are missing. The Docker files are included but have never been started.
+- **Not production-ready.** HTTPS, backups and virus scanning for attachments are missing. Mails are only simulated; a real mail service, changing the address, deleting the account and data export are not built. The Docker files are included but have never been started.
 - **Push** is meant for Chrome, Edge and Firefox. Safari is untested.
 - **Languages:** German and English. Catalog names (interests, goals) and server messages exist in both. Text members write themselves and custom interest suggestions are never translated. More languages are prepared but not built.

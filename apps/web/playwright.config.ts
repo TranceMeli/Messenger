@@ -57,6 +57,12 @@ export default defineConfig({
         RateLimiting__MessagePermitLimit: '1000',
         // Ohne Testkonten, damit der Matching-Pool nur die Nutzer der Tests enthält. Kurzes Job-Intervall, damit die Tests nicht minutenlang warten.
         Seed__Enabled: 'false',
+        // Konten brauchen eine bestätigte Adresse. Die Mails liegen im lokalen Postfach, es gibt keinen Mailserver (ADR-010).
+        Account__RequireEmailConfirmation: 'true',
+        Account__LocalMailboxEnabled: 'true',
+        Account__PublicUrl: webUrl,
+        // Wer sich mit dieser Adresse anmeldet, gehört zum Moderationsteam der App (Test der App-Moderation).
+        Account__AppModeratorEmails__0: 'app-team@example.test',
         Matching__RunIntervalSeconds: '2',
       },
     },

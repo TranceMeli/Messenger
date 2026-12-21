@@ -4,6 +4,7 @@ using Messenger.Application.Messaging;
 using Messenger.Application.Safety;
 using Messenger.Domain.Groups;
 using Messenger.Domain.Safety;
+using Messenger.Infrastructure.Groups;
 using Messenger.Infrastructure.Matching;
 using Messenger.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -71,6 +72,120 @@ public sealed class ModerationService(
                     r.MessageText, r.MessageSentAt, r.MessageSource?.ToString());
             })
             .ToList();
+    }
+
+    public async Task<bool> IsAppModeratorAsync(Guid userId, CancellationToken ct) =>
+        await db.Users.AsNoTracking().AnyAsync(u => u.Id == userId && u.IsAppModerator, ct);
+
+    public async Task<Result<IReadOnlyList<AppReportDto>>> ListAppReportsAsync(Guid userId, CancellationToken ct)
+    {
+        if (!await IsAppModeratorAsync(userId, ct))
+        {
+            return NotFound;
+        }
+
+        // Eskaliert: Die gemeldete Person ist (noch) Admin der Gruppe. Entschiedene Meldungen gegen frühere Admins
+        // bleiben sichtbar, solange die Rolle sich aus der Mitgliedschaft ergibt.
+        var rows = await (
+                from r in db.UserReports.AsNoTracking()
+                join m in db.GroupMembers.AsNoTracking() on new { r.GroupId, UserId = r.ReportedUserId } equals new { m.GroupId, m.UserId }
+                where m.Role == GroupRole.Admin && m.Status == GroupMemberStatus.Active
+                join g in db.Groups.AsNoTracking() on r.GroupId equals g.Id
+                join reporter in db.UserProfiles.AsNoTracking() on r.ReporterId equals reporter.UserId into reporters
+                from reporter in reporters.DefaultIfEmpty()
+                join reported in db.UserProfiles.AsNoTracking() on r.ReportedUserId equals reported.UserId into reportedProfiles
+                from reported in reportedProfiles.DefaultIfEmpty()
+                orderby r.CreatedAt descending
+                select new
+                {
+                    r.Id, r.GroupId, GroupName = g.Name, r.ReportedUserId, r.ReporterId, r.Reason, r.Details, r.Status,
+                    r.CreatedAt, r.MessageText, r.MessageSentAt, r.MessageSource,
+                    ReporterName = reporter == null ? null : reporter.DisplayName,
+                    ReportedName = reported == null ? null : reported.DisplayName,
+                })
+            .Take(200)
+            .ToListAsync(ct);
+
+        return rows
+            .OrderBy(r => r.Status == ReportStatus.Open ? 0 : 1)
+            .ThenByDescending(r => r.CreatedAt)
+            .Select(r => new AppReportDto(
+                r.Id, r.GroupId, r.GroupName, r.ReportedUserId, r.ReportedName ?? "Mitglied", GroupRole.Admin.ToString(),
+                r.ReporterName ?? "Mitglied", r.Reason.ToString(), r.Details, r.Status.ToString(), r.CreatedAt,
+                r.Status == ReportStatus.Open && r.ReporterId != userId && r.ReportedUserId != userId,
+                r.MessageText, r.MessageSentAt, r.MessageSource?.ToString()))
+            .ToList();
+    }
+
+    public async Task<Result> DecideAppAsync(Guid userId, Guid reportId, ModerationDecision decision, string? note, CancellationToken ct)
+    {
+        await MatchingGate.Semaphore.WaitAsync(ct);
+        try
+        {
+            if (!await IsAppModeratorAsync(userId, ct))
+            {
+                return Result.Failure(NotFound);
+            }
+
+            var report = await db.UserReports.SingleOrDefaultAsync(r => r.Id == reportId, ct);
+            if (report is null)
+            {
+                return Result.Failure(NotFound);
+            }
+
+            var target = await db.GroupMembers.SingleOrDefaultAsync(
+                m => m.GroupId == report.GroupId && m.UserId == report.ReportedUserId && m.Status == GroupMemberStatus.Active, ct);
+            if (target is null || target.Role != GroupRole.Admin)
+            {
+                // Nicht (mehr) eskaliert: Das entscheidet die Gruppe selbst.
+                return Result.Failure(NotFound);
+            }
+
+            if (report.Status != ReportStatus.Open)
+            {
+                return Result.Failure(new Error(ErrorCode.Conflict, "Diese Meldung ist bereits entschieden."));
+            }
+
+            if (report.ReporterId == userId || report.ReportedUserId == userId)
+            {
+                return Result.Failure(new Error(ErrorCode.Forbidden, "Bei dieser Meldung darfst du nicht entscheiden."));
+            }
+
+            await using var transaction = await db.Database.BeginTransactionAsync(ct);
+            await ApplyAsync(userId, report, decision, note, ct);
+            if (decision == ModerationDecision.Remove)
+            {
+                // Die Gruppe soll nie ohne Admin bleiben: Nachfolge wie beim Austritt (ADR-004).
+                var remaining = await db.GroupMembers
+                    .Where(m => m.GroupId == report.GroupId && m.Status == GroupMemberStatus.Active)
+                    .ToListAsync(ct);
+                if (remaining.Count == 0)
+                {
+                    (await db.Groups.SingleAsync(g => g.Id == report.GroupId, ct)).Status = GroupStatus.Archived;
+                }
+                else if (remaining.All(m => m.Role != GroupRole.Admin))
+                {
+                    GroupCommandService.NextAdmin(remaining).Role = GroupRole.Admin;
+                }
+
+                await db.SaveChangesAsync(ct);
+            }
+
+            await transaction.CommitAsync(ct);
+            if (decision == ModerationDecision.Remove)
+            {
+                await events.GroupMemberLeftAsync(report.GroupId, report.ReportedUserId, ct);
+            }
+
+            logger.LogInformation(
+                "App-Moderation: {Decision} zu Meldung {ReportId} in Gruppe {GroupId} durch {ModeratorId} gegen {TargetId}.",
+                decision, reportId, report.GroupId, userId, report.ReportedUserId);
+            return Result.Success();
+        }
+        finally
+        {
+            MatchingGate.Semaphore.Release();
+        }
     }
 
     public async Task<Result> DecideAsync(

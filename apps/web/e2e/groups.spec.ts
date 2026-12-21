@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test'
-import { chooseInterests, password, register, uniqueEmail } from './helpers'
+import { chooseInterests, register, registerViaApi, uniqueEmail } from './helpers'
 
 // Diese Interessen kommen in keinem anderen Test vor. Dadurch bleibt der Matching-Pool dieses Tests unter sich.
 const INTERESTS = ['Wissenschaft', 'Filme und Serien', 'Bücher']
@@ -7,21 +7,15 @@ const INTEREST_IDS = [8, 11, 12]
 
 async function createWaitingUser(request: APIRequestContext, number: number) {
   const email = uniqueEmail(`mitglied${number}`)
-  const registered = await request.post('/api/auth/register', {
-    data: {
-      email,
-      password,
-      displayName: `Mitglied ${number}`,
-      platform: 'Web',
-      deviceIdentifier: `e2e-${email}`,
-      deviceName: 'E2E',
-    },
-  })
-  expect(registered.ok()).toBe(true)
-  const { accessToken } = (await registered.json()) as { accessToken: string }
+  const accessToken = await registerViaApi(request, email, `Mitglied ${number}`)
   const headers = { Authorization: `Bearer ${accessToken}` }
   expect(
-    (await request.put('/api/matching/me/interests', { data: { interestIds: INTEREST_IDS }, headers })).ok(),
+    (
+      await request.put('/api/matching/me/interests', {
+        data: { interestIds: INTEREST_IDS },
+        headers,
+      })
+    ).ok(),
   ).toBe(true)
   expect((await request.post('/api/matching/me/onboarding/complete', { headers })).ok()).toBe(true)
 }

@@ -37,7 +37,7 @@ Gründe: `Spam`, `Harassment`, `HateSpeech`, `InappropriateContent`, `Other`. De
 
 Regeln:
 
-- **Rangfolge.** Verwarnen und Entfernen gehen nur gegen eine niedrigere Rolle (Moderator gegen Mitglied, Admin gegen beide). Gegen einen Admin kann ein Moderator die Meldung nur abweisen. Ein App-weites Team, das das auffangen würde, gehört nicht zu dieser Phase.
+- **Rangfolge.** Verwarnen und Entfernen gehen nur gegen eine niedrigere Rolle (Moderator gegen Mitglied, Admin gegen beide). Gegen einen Admin kann ein Moderator die Meldung nur abweisen. Meldungen gegen Admins entscheidet das **Moderationsteam der App** (ADR-010): Rolle `IsAppModerator` aus der Konfiguration `Account:AppModeratorEmails`, Seite `/moderation`, Endpunkte `GET /api/moderation/app-reports` und `POST …/{id}/decision`. Das Team sieht nur Meldungen gegen aktive Admins, wer beteiligt ist entscheidet nicht mit, alle anderen bekommen 404. Wird ein Admin entfernt, rückt die Nachfolge wie beim Austritt auf.
 - **Befangenheit.** Wer selbst gemeldet hat oder gemeldet wurde, entscheidet nicht mit (403).
 - **Einmal entscheiden.** Eine entschiedene Meldung lässt sich nicht erneut entscheiden (409). Parallele Entscheidungen gelingen genau einmal.
 - **Person schon weg.** Verwarnen oder Entfernen einer Person, die die Gruppe verlassen hat, ergibt 409. Abweisen geht immer.

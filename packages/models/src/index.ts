@@ -6,6 +6,24 @@ export interface User {
   id: string
   email: string
   displayName: string
+  /** Gehört zum Moderationsteam der ganzen App (ADR-010). */
+  isAppModerator?: boolean
+}
+
+/** Antwort der Registrierung, wenn die E-Mail-Adresse erst bestätigt werden muss: noch keine Sitzung. */
+export interface RegistrationPending {
+  confirmationRequired: true
+  email: string
+}
+
+/** Eine Mail im lokalen Postfach der Entwicklung (ADR-010). */
+export interface LocalMail {
+  id: string
+  to: string
+  subject: string
+  body: string
+  kind: 'ConfirmEmail' | 'ResetPassword'
+  createdAt: string
 }
 
 export interface AuthResponse {
@@ -222,6 +240,12 @@ export interface ModerationReport {
   messageSentAt: string | null
   /** „Group“ oder „Direct“. Private Nachrichten teilt die meldende Person bewusst mit der Moderation. */
   messageSource: 'Group' | 'Direct' | null
+}
+
+/** Eine Meldung in der Warteschlange der App-Moderation: wie `ModerationReport`, dazu die Gruppe. */
+export interface AppReport extends ModerationReport {
+  groupId: string
+  groupName: string
 }
 
 /** Hinweis für die betroffene Person: bewusst ohne Melder, Text und interne Notiz. */

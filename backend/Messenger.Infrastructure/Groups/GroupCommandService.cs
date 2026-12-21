@@ -77,7 +77,7 @@ public sealed class GroupCommandService(
     /// Nachfolge (ADR-004): Ein Moderator rückt auf, sonst das dienstälteste Mitglied. Bei gleichem Beitrittsdatum
     /// entscheidet die Mitglieds-ID, damit das Ergebnis immer dasselbe ist.
     /// </summary>
-    private static GroupMember NextAdmin(IReadOnlyList<GroupMember> remaining) =>
+    internal static GroupMember NextAdmin(IReadOnlyList<GroupMember> remaining) =>
         remaining
             .OrderByDescending(m => m.Role == GroupRole.Moderator)
             .ThenBy(m => m.JoinedAt)
