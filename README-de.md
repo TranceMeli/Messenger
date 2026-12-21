@@ -2,6 +2,8 @@
 
 **Deutsch** · [English](README.md)
 
+[![Tests](https://github.com/TranceMeli/Messenger/actions/workflows/tests.yml/badge.svg)](https://trancemeli.github.io/Messenger/)
+
 WeeOo ist ein Community-Messenger, der Menschen anhand ihrer Interessen und Ziele automatisch in kleine, dauerhafte Gruppen führt. Wer sich anmeldet, wählt Interessen, und ein Matching-Dienst ordnet die Person einer passenden Gruppe zu oder bildet mit anderen eine neue. Niemand muss selbst Gruppen suchen oder gründen.
 
 **Stand:** Die Web-Version ist bis einschließlich Phase 6 fertig und abgenommen ([Abnahmebericht](docs/abnahme-phase-6.md)). WeeOo läuft vorerst nur lokal, ein Betrieb für andere ist noch nicht vorbereitet. Was fehlt, steht unter [Grenzen](#grenzen).
@@ -123,6 +125,7 @@ dotnet ef migrations add <Name> --project Messenger.Infrastructure --startup-pro
 - [UML-Diagramme](docs/architecture/uml-diagramme.md)
 - [Architekturentscheidungen](docs/decisions/) (ADR-001 bis ADR-010)
 - [Abnahme Phase 6](docs/abnahme-phase-6.md) mit Bildern und offenen Punkten
+- [Live-Test-Dashboard](https://trancemeli.github.io/Messenger/): Ergebnisse jedes Laufs auf `main` (Backend, Web-App, Pakete, Ende zu Ende), alle Tests durchsuchbar, dazu der Playwright-Bericht. Was getestet wird, steht in [tests.md](tests.md) (Englisch).
 
 ## Beitrag leisten
 

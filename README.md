@@ -2,6 +2,8 @@
 
 [Deutsch](README-de.md) · **English**
 
+[![Tests](https://github.com/TranceMeli/Messenger/actions/workflows/tests.yml/badge.svg)](https://trancemeli.github.io/Messenger/)
+
 WeeOo is a community messenger that automatically places people in small, lasting groups based on their interests and goals. You sign up, pick interests, and a matching service puts you into a suitable group or forms a new one with others. Nobody has to search for or create groups.
 
 **Status:** The web version is complete and accepted up to and including phase 6 ([acceptance report](docs/abnahme-phase-6.md), in German). WeeOo currently runs locally only. Running it for other people is not prepared yet. See [Limitations](#limitations) for what is missing.
@@ -139,6 +141,7 @@ Most documents are written in German.
 - [UML diagrams](docs/architecture/uml-diagramme.md)
 - [Architecture decisions](docs/decisions/) (ADR-001 to ADR-010)
 - [Phase 6 acceptance](docs/abnahme-phase-6.md) with images and open points
+- [Live test dashboard](https://trancemeli.github.io/Messenger/): results of every run on `main` (backend, web app, packages, end to end), with all tests searchable and the Playwright report. What is tested is described in [tests.md](tests.md).
 
 ## Contributing
 

@@ -2,6 +2,8 @@
 
 Status: 2026-12-14, after accounts without a mail server and the app moderation team (ADR-010). This document describes what is tested in WeeOo and how to run it. The detailed phase 6 acceptance is in the [acceptance report](docs/abnahme-phase-6.md) (German).
 
+The latest results of every run on `main` are in the [live test dashboard](https://trancemeli.github.io/Messenger/), with all tests searchable and the Playwright report.
+
 ## Summary
 
 | Layer | Tool | Count | Result |
