@@ -10,7 +10,7 @@
 
 Die zwei übersprungenen E2E-Tests laufen nur auf Anfrage, weil sie Dateien schreiben (Screenshots und Abnahmelauf).
 
-**Stand der Zahlen:** Vollauf am 2026-12-21 auf dem aktuellen Arbeitsstand, mit der neuen Optik von `WButton` und `WToggle`. Ein [visuelles Dashboard](test-dashboard.html) mit Balken je Ebene, Backend-Testklassen und E2E-Dauer liegt daneben. Es wird mit `node scripts/test-dashboard.mjs <Ergebnisordner>` aus den Ergebnisdateien erzeugt.
+**Stand der Zahlen:** Vollauf am 2026-12-21 auf dem aktuellen Arbeitsstand, mit der neuen Optik von `WButton` und `WToggle`. Ein [Live-Dashboard](https://trancemeli.github.io/Messenger/) mit Übersicht und Detailseiten je Ebene (alle Tests durchsuchbar) wird bei jedem Push auf `main` neu erzeugt. Es wird mit `node scripts/test-dashboard.mjs <Ergebnisordner>` aus den Ergebnisdateien erzeugt.
 
 **Trend:** Es gibt noch keine Historie, da kein CI läuft.
 
@@ -66,7 +66,7 @@ Der letzte Vollauf ist ohne Fehler und ohne Wiederholung durchgelaufen. Beobacht
 
 ## 🔗 Schnellzugriff
 
-- [Visuelles Dashboard](test-dashboard.html)
+- [Live-Dashboard auf GitHub Pages](https://trancemeli.github.io/Messenger/)
 - [Testübersicht (Englisch)](../tests.md)
 - [Abnahmebericht Phase 6](abnahme-phase-6.md)
 - [Konten ohne Mailserver (ADR-010)](decisions/ADR-010-konten-ohne-mailserver-und-app-moderation.md)
