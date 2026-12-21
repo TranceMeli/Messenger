@@ -1,0 +1,118 @@
+# Führt alle Tests aus (Backend, Web, Pakete, Ende zu Ende), erzeugt das Test-Dashboard
+# und veröffentlicht es bei jedem Push auf main als Live-Dashboard auf GitHub Pages.
+# Einmalig nötig: Repository > Settings > Pages > Source: "GitHub Actions".
+name: Tests und Dashboard
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          # Wegwerf-Datenbank nur für diesen Lauf, kein echtes Geheimnis.
+          POSTGRES_PASSWORD: ci-only
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      TEST_POSTGRES: Host=localhost;Port=5432;Username=postgres;Password=ci-only
+      RESULTS: ${{ github.workspace }}/results
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: mkdir -p "$RESULTS"
+      - run: npm ci
+
+      - name: Backend
+        id: backend
+        continue-on-error: true
+        run: dotnet test backend/Messenger.slnx --logger "trx;LogFileName=backend.trx" --results-directory "$RESULTS"
+
+      - name: Web-App
+        id: web
+        continue-on-error: true
+        working-directory: apps/web
+        run: npx vitest run --reporter=json --outputFile="$RESULTS/web.json"
+
+      - name: Pakete
+        id: packages
+        continue-on-error: true
+        run: |
+          status=0
+          for p in ui validation api-client signalr-client i18n; do
+            (cd packages/$p && npx vitest run --reporter=json --outputFile="$RESULTS/pkg-$p.json") || status=1
+          done
+          exit $status
+
+      - name: Playwright-Browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Ende zu Ende
+        id: e2e
+        continue-on-error: true
+        working-directory: apps/web
+        env:
+          CI: 'true'
+          PLAYWRIGHT_JSON_OUTPUT_NAME: ${{ github.workspace }}/results/e2e.json
+        run: npx playwright test --reporter=json,list
+
+      - name: Dashboard erzeugen
+        if: always()
+        run: |
+          mkdir -p site
+          node scripts/test-dashboard.mjs "$RESULTS" site/index.html
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-ergebnisse
+          path: |
+            results
+            site
+            apps/web/playwright-report
+          if-no-files-found: ignore
+
+      - uses: actions/upload-pages-artifact@v3
+        if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          path: site
+
+      - name: Lauf als fehlgeschlagen markieren, wenn ein Test rot war
+        if: steps.backend.outcome == 'failure' || steps.web.outcome == 'failure' || steps.packages.outcome == 'failure' || steps.e2e.outcome == 'failure'
+        run: exit 1
+
+  deploy:
+    needs: test
+    # Das Dashboard soll auch bei roten Tests erscheinen, damit man die Fehler sieht.
+    if: always() && needs.test.result != 'cancelled' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

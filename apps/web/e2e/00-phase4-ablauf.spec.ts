@@ -9,6 +9,8 @@ test('Gesamtablauf Phase 4: Rolle vergeben, melden, entscheiden, Hinweis, Admin 
   browser,
   request,
 }) => {
+  // Langer Durchgang mit vielen Anmeldungen: 30 s Standardzeit sind auf einem langsameren Rechner zu knapp.
+  test.setTimeout(90_000)
   // Reihenfolge des Wartens bestimmt den Admin: anna wird Admin, bea Moderatorin (per Oberfläche), carl meldet, dora wird gemeldet.
   const anna = await createWaitingAccount(request, 'anna', INTEREST_IDS)
   const bea = await createWaitingAccount(request, 'bea', INTEREST_IDS)
