@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext } from '@playwright/test'
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 import { chooseInterests, register, registerViaApi, uniqueEmail } from './helpers'
 
 // Diese Interessen kommen in keinem anderen Test vor. Dadurch bleibt der Matching-Pool dieses Tests unter sich.
@@ -20,10 +20,26 @@ async function createWaitingUser(request: APIRequestContext, number: number) {
   expect((await request.post('/api/matching/me/onboarding/complete', { headers })).ok()).toBe(true)
 }
 
+/** Wartet auf die Antwort des Servers zu genau diesem Umschalten (stumm oder nicht), nicht auf eine ältere. */
+function waitForMute(page: Page, muted: boolean) {
+  return page
+    .waitForResponse((r) => {
+      const request = r.request()
+      return (
+        r.url().includes('/mute') &&
+        request.method() === 'PUT' &&
+        request.postDataJSON()?.muted === muted
+      )
+    })
+    .then((r) => expect(r.ok()).toBe(true))
+}
+
 test('Stummschalten mit Rückgängig, Verlassen mit Rückfrage, und keine erneute Zuordnung', async ({
   page,
   request,
 }) => {
+  // Langer Durchgang (Matching, Stummschalten, Verlassen): 30 s Standardzeit sind zu knapp.
+  test.setTimeout(90_000)
   for (const number of [1, 2, 3]) await createWaitingUser(request, number)
 
   await register(page, uniqueEmail('verlassen'), 'Verlassen-Test')
@@ -39,14 +55,17 @@ test('Stummschalten mit Rückgängig, Verlassen mit Rückfrage, und keine erneut
   await page.getByRole('button', { name: 'Stummschalten' }).click()
   await expect(page.getByTestId('muted-note')).toContainText('Stummgeschaltet')
   await expect(page.getByRole('status').filter({ hasText: 'stummgeschaltet' })).toBeVisible()
-  await page.getByRole('button', { name: 'Rückgängig' }).click()
+  await Promise.all([
+    waitForMute(page, false),
+    page.getByRole('button', { name: 'Rückgängig' }).click(),
+  ])
   await expect(page.getByTestId('muted-note')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Stummschalten' })).toBeVisible()
 
   // Stummschaltung bleibt nach dem Neuladen erhalten, weil sie auf dem Server liegt.
   // Auf die Antwort des Servers warten: Ein sofortiges Neuladen würde die Anfrage auf schnellen Rechnern abbrechen.
   await Promise.all([
-    page.waitForResponse((r) => r.url().includes('/mute') && r.request().method() === 'PUT'),
+    waitForMute(page, true),
     page.getByRole('button', { name: 'Stummschalten' }).click(),
   ])
   await expect(page.getByTestId('muted-note')).toBeVisible()
