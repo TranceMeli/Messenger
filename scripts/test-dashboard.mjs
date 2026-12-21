@@ -7,6 +7,7 @@
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { execSync } from 'node:child_process'
+import { stripVTControlCharacters } from 'node:util'
 import { fileURLToPath } from 'node:url'
 
 const dir = process.argv[2]
@@ -104,6 +105,10 @@ const walk = (s, file) => {
       status: t?.status ?? 'unknown',
       ms: rs.reduce((a, r) => a + r.duration, 0),
       retries: Math.max(0, rs.length - 1),
+      error: stripVTControlCharacters(rs.at(-1)?.error?.message ?? '')
+        .split('\n')
+        .slice(0, 6)
+        .join('\n'),
     })
   }
   for (const c of s.suites ?? []) walk(c, file)
@@ -166,7 +171,7 @@ const runUrl = ci
   ? `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}`
   : ''
 const branch = process.env.GITHUB_REF_NAME ?? git('git rev-parse --abbrev-ref HEAD')
-const pct = (a, b) => (b ? ((a / b) * 100).toFixed(1).replace('.', ',') : '0')
+const pct = (a, b) => (b ? (Math.floor((a / b) * 1000) / 10).toFixed(1).replace('.', ',') : '0')
 
 const bar = (l) => {
   const w = (n) => (l.total ? (n / l.total) * 100 : 0)
@@ -259,7 +264,7 @@ ${slowest.map((r) => `<tr><td>${esc(r.name.length > 60 ? r.name.slice(0, 58) + '
 </div>
 
 <h2>Offene Fehler</h2>
-<section class="card">${failures.length ? `<table><tr><th>Datei</th><th>Test</th><th>Status</th></tr>${failures.map((f) => `<tr><td>${esc(f.file)}</td><td>${esc(f.title)}</td><td><span class="pill bad">${esc(f.status)}</span></td></tr>`).join('')}</table>` : '<p style="margin:0">Keine offenen Fehler. 🎉</p>'}</section>
+<section class="card">${failures.length ? `<table><tr><th>Datei</th><th>Test</th><th>Status</th></tr>${failures.map((f) => `<tr><td>${esc(f.file)}</td><td>${esc(f.title)}${f.error ? `<pre style="margin:6px 0 0;white-space:pre-wrap;font-size:12px;color:var(--fg2)">${esc(f.error)}</pre>` : ''}</td><td><span class="pill bad">${esc(f.status)}</span></td></tr>`).join('')}</table>` : '<p style="margin:0">Keine offenen Fehler. 🎉</p>'}</section>
 
 <div class="note">Übersprungen: ${e2e.skip} E2E-Tests laufen nur auf Anfrage, weil sie Dateien schreiben (Screenshots und Abnahmelauf). ${ci ? 'Wird bei jedem Push auf main neu erzeugt.' : 'Lokaler Lauf.'} Es gibt noch keine Trendkurve.</div>
 </main></body></html>
