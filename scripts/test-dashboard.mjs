@@ -105,9 +105,12 @@ const walk = (s, file) => {
       status: t?.status ?? 'unknown',
       ms: rs.reduce((a, r) => a + r.duration, 0),
       retries: Math.max(0, rs.length - 1),
-      error: stripVTControlCharacters(rs.at(-1)?.error?.message ?? '')
+      error: stripVTControlCharacters(
+        (rs.at(-1)?.errors ?? []).map((e) => e.message).join('\n') ||
+          (rs.at(-1)?.error?.message ?? ''),
+      )
         .split('\n')
-        .slice(0, 6)
+        .slice(0, 14)
         .join('\n'),
     })
   }

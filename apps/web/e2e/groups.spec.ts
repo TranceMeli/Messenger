@@ -44,7 +44,11 @@ test('Stummschalten mit Rückgängig, Verlassen mit Rückfrage, und keine erneut
   await expect(page.getByRole('button', { name: 'Stummschalten' })).toBeVisible()
 
   // Stummschaltung bleibt nach dem Neuladen erhalten, weil sie auf dem Server liegt.
-  await page.getByRole('button', { name: 'Stummschalten' }).click()
+  // Auf die Antwort des Servers warten: Ein sofortiges Neuladen würde die Anfrage auf schnellen Rechnern abbrechen.
+  await Promise.all([
+    page.waitForResponse((r) => r.url().includes('/mute') && r.request().method() === 'PUT'),
+    page.getByRole('button', { name: 'Stummschalten' }).click(),
+  ])
   await expect(page.getByTestId('muted-note')).toBeVisible()
   await page.reload()
   await expect(page.getByTestId('muted-note')).toBeVisible()
